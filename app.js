@@ -72,7 +72,7 @@ const draw=(cv,d)=>{
  const box=(a,b,w,h,k,f)=>{x.fillStyle=f;x.beginPath();x.roundRect?x.roundRect(a,b,w,h,k):x.rect(a,b,w,h);x.fill()};
  const tint=(a,b,w,h,k)=>{x.save();x.globalAlpha=.08;box(a,b,w,h,k,col);x.restore()};
  /* the logo keeps its shape and sits on the left, centred on the line cy */
- const mark=(cy,mw,mh,pad)=>{const k=Math.min(mw/logo.width,mh/logo.height),w=logo.width*k,h=logo.height*k;if(pad)box(L,cy-h/2-pad,w+2*pad,h+2*pad,12,'#fff');x.drawImage(logo,L+pad,cy-h/2,w,h);return w+2*pad};
+ const mark=(cy,mw,mh)=>{const k=Math.min(mw/logo.width,mh/logo.height),w=logo.width*k,h=logo.height*k;x.drawImage(logo,L,cy-h/2,w,h);return w};
  const wm=d.st=='cancel'?txt.cancelled:d.imp?txt.copy:test?txt.testMark:draft?txt.previewMark:'';x.save();x.translate((L+R)/2,1180);x.rotate(-.16);T(wm,0,0,140,700,d.st=='cancel'?'rgba(179,38,30,.14)':'rgba(0,0,0,.04)','center');x.restore();
  const name=TN[d.t],num=String(d.n||''),dealer=`${txt.exemptDealer} ${m.num}`,info=[m.addr,m.phone,m.mail].filter(Boolean),how=r?[]:String(m.bank||'').split(' | ').filter(Boolean).flatMap(s=>s.split(', ')).slice(0,6);
  let y;
@@ -81,14 +81,14 @@ const draw=(cv,d)=>{
   for(const l of lines(m.name,38,mw*.94)){v+=40;T(l.trim(),E,v,38,700,col,'right',mw);v+=6}
   v+=34;T(dealer,E,v,22,400,'#4a4f55','right',mw);v+=30;x.save();x.globalAlpha=.3;x.fillStyle=col;x.fillRect(E-mw,v,mw,1.5);x.restore();v+=16;
   for(const s of info)for(const l of lines(s,22,mw)){v+=34;T(l.trim(),E,v,22,400,INK,'right',mw)}
-  y=142;if(logo){mark(120,300,120,0);y=276}}
+  y=142;if(logo){mark(120,300,120);y=276}}
  else if(band){
   /* the header carries the sender and the title, and the strip under it says who and when */
   x.save();x.beginPath();x.rect(0,0,W,336);x.clip();x.fillStyle=col;x.fillRect(0,0,W,336);x.fillStyle='#fff';for(const [a,b,q,o] of [[120,30,330,.06],[330,330,210,.05]]){x.globalAlpha=o;x.beginPath();x.arc(a,b,q,0,7);x.fill()}x.restore();
-  const F='rgba(255,255,255,.88)',used=logo?mark(108,260,104,14):0,room=R-L-(used?used+40:0);
+  const F='rgba(255,255,255,.88)',used=logo?mark(104,300,136):0,room=R-L-(used?used+40:0);
   T(m.name,R,100,42,700,'#fff','right',room);T(dealer,R,140,22,400,F,'right',room);
   x.fillStyle='rgba(255,255,255,.28)';x.fillRect(L,204,R-L,1.5);y=286}
- else{x.fillStyle=col;x.fillRect(R-84,0,84,12);T(m.name,R,112,42,700,INK,'right',600);T(dealer,R,150,22,400,MUT,'right',500);if(logo){mark(122,300,130,0);T(info.join('  |  '),R,190,21,400,MUT,'right',640)}else info.forEach((s,i)=>T(s,L,96+i*32,22,400,MUT,'left',420));
+ else{x.fillStyle=col;x.fillRect(R-84,0,84,12);T(m.name,R,112,42,700,INK,'right',600);T(dealer,R,150,22,400,MUT,'right',500);if(logo){mark(122,300,130);T(info.join('  |  '),R,190,21,400,MUT,'right',640)}else info.forEach((s,i)=>T(s,L,96+i*32,22,400,MUT,'left',420));
   rule(236);y=328}
  /* what it is */
  const nw=wide(name+' ',54,700);T(name,R,y,54,700,band?'#fff':INK);T(num,R-nw,y,54,400,band?'#fff':col,'right',360);
