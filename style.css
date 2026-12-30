@@ -92,3 +92,4 @@ dialog.form-doc{width:min(1280px,calc(100vw - 32px));max-height:97dvh;padding:26
 .mr{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:center;width:100%;min-height:48px;text-align:start;border:0;border-radius:0;background:var(--z1);transition:background .2s ease-in-out}.mr:nth-child(even){background:var(--z2)}.mr:hover{background:var(--hov)}.mr b{font-weight:500}
 .dl{margin-top:16px}.hero .dl button{color:var(--ink);min-height:36px}
 .chart.ln span:first-child{position:relative;z-index:2;background:var(--hero);padding:0 3px;border-radius:4px;line-height:1.25;margin-bottom:3px}
+.sh{margin-block:-4px -8px}.so{border:0;background:none;padding:0 6px;min-height:34px;color:var(--mut);font-size:14px;display:flex;align-items:center;gap:4px}.so svg.i{width:16px;height:16px}.so[aria-pressed=true]{color:var(--ink);font-weight:500}
