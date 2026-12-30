@@ -1,0 +1,228 @@
+'use strict';
+/* recibo: all visible text lives in he.js as window.TEXT */
+{
+const txt=window.TEXT;
+const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const M=txt.months;
+const nis=n=>'₪'+Number(n).toLocaleString('en-US',{maximumFractionDigits:2}),dt=d=>d.split('-').reverse().join('/');
+const today=()=>{const d=new Date();return[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+const PM={bank:[txt.bankShort,txt.bank],bit:[txt.bit,txt.bit],paybox:[txt.paybox,txt.paybox],cash:[txt.cash,txt.cash],card:[txt.cardShort,txt.card],check:[txt.check,txt.check],paypal:[txt.paypal,txt.paypal],other:[txt.other,txt.other]};
+const P={home:'M4 11l8-7 8 7v9H4z',docs:'M6 3h9l4 4v14H6zM9 12h7M9 16h7',open:'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2',clients:'M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c0-4 4-6 8-6s8 2 8 6',more:'M5 12h.01M12 12h.01M19 12h.01',x:'M6 6l12 12M18 6L6 18',dots:'M12 5h.01M12 12h.01M12 19h.01'},ic=k=>`<svg class="i k-${k}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
+const r2=v=>Math.round((+v||0)*100)/100;
+const TN={r:txt.receipt,d:txt.invoice};
+const sb=supabase.createClient(RECIBO.url,RECIBO.key,{auth:{detectSessionInUrl:false}});
+let S={me:{},clients:[],docs:[],next:{r:1001,d:1001},draft:null};
+
+/* Database rows <-> the short names the screens use */
+const ME={name:'name',num:'tax_id',phone:'phone',mail:'email',addr:'address',notes:'default_notes',foot:'default_footer',tpl:'template',color:'color',logo:'logo_path',sign:'signature_path',auto:'mail_on_issue',rem:'mail_reminders',days:'reminder_days',subj:'mail_subject',body:'mail_body'};
+const SUBJ=txt.mailSubjectDefault,BODY=txt.mailBodyDefault;
+const toMe=b=>({...Object.fromEntries(Object.entries(ME).map(([k,c])=>[k,b[c]??''])),bank:b.bank_details??'',test:b.is_test,live:b.live,id:b.id});
+const ST={issued:'ok',open:'open',paid:'paid',cancelled:'cancel'};
+const byLine=(a,b)=>a.line-b.line;
+const toDoc=d=>({id:d.id,t:d.type=='receipt'?'r':'d',n:d.number,date:d.issue_date,c:d.client_id,desc:d.description,amt:+d.total,st:ST[d.status],due:d.due_date,notes:d.notes,foot:d.footer,imp:d.imported,url:d.external_url,ref:d.source_invoice_id,
+ at:new Date(d.issued_at).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jerusalem'}),biz:d.imported?null:toMe(d.business_snapshot),cs:{name:d.client_snapshot.name,phone:d.client_snapshot.phone||''},
+ pays:d.document_payments.sort(byLine).map(p=>({m:p.method,date:p.paid_on,amt:+p.amount})),items:d.document_items.sort(byLine).map(p=>({name:p.name,qty:+p.quantity,price:+p.unit_price}))});
+const toClient=c=>({id:c.id,name:c.name,mail:c.email,phone:c.phone,ok:!!c.consent_at});
+const ok=({data,error})=>{if(error)throw error;return data};
+const rpc=async(f,a)=>ok(await sb.rpc(f,a));
+const all=async q=>{const o=[];for(let i=0;;i+=1000){const p=ok(await q().range(i,i+999));o.push(...p);if(p.length<1000)return o}};
+const load=async()=>{const [c,d,n]=await Promise.all([all(()=>sb.from('clients').select('*').eq('archived',false).order('id')),all(()=>sb.from('documents').select('*,document_payments(*),document_items(*)').order('id')),rpc('next_numbers',{p_business:S.me.id})]);
+ S.clients=c.map(toClient);S.docs=d.map(toDoc);S.next={r:n.receipt,d:n.invoice}};
+const say=e=>{const m=String(e?.message||e);for(const [k,v] of [['Failed to fetch',txt.errOffline],['Load failed',txt.errOffline],['not live',txt.errNotLive],['number is used',txt.errNumberUsed],['cancel the receipt first',txt.errCancelReceiptFirst],['invoice is not open',txt.errInvoiceClosed],['recent sign-in',txt.errSignInAgain],['JWT',txt.errSessionExpired],['not allowed',txt.errNotAllowed]])if(m.includes(k))return v;console.error(e);return txt.errGeneric};
+let busy=false;
+const run=async(f,b)=>{if(busy)return;busy=true;if(b)b.disabled=true;try{return await f()}catch(e){toast(say(e))}finally{busy=false;if(b)b.disabled=false}};
+const years=()=>[...new Set([...S.docs.map(d=>+d.date.slice(0,4)),+today().slice(0,4)])].sort((a,b)=>b-a);
+let yr=years()[0],q='',fm='',ft='',per='',cq='',tt;
+const cl=id=>S.clients.find(c=>c.id==id)||{name:'',mail:'',phone:''},who=d=>d.cs||cl(d.c),inc=()=>S.docs.filter(d=>d.t=='r'&&d.st!='cancel'),open=()=>S.docs.filter(d=>d.t=='d'&&d.st=='open').sort((a,b)=>a.due.localeCompare(b.due));
+const sum=a=>a.reduce((s,d)=>s+d.amt,0),inY=y=>inc().filter(d=>d.date.startsWith(y)),mon=d=>+d.date.slice(5,7);
+const TOAST=$('#toast');
+const toast=x=>{const t=TOAST;($('#dlg').open?$('#dlg'):document.body).append(t);t.textContent=x;clearTimeout(tt);tt=setTimeout(()=>t.textContent='',4200)};
+/* Logo and signature: private files, loaded once and kept in memory */
+const imgs=new Map;
+const getImg=p=>{if(!p)return Promise.resolve(null);if(!imgs.has(p)){const e={img:null};e.p=(async()=>{const u=URL.createObjectURL(ok(await sb.storage.from('files').download(p))),i=new Image;i.src=u;await i.decode();e.img=i;return i})().catch(x=>{console.error(x);imgs.delete(p);return null});imgs.set(p,e)}return imgs.get(p).p};
+const img=p=>{if(!p)return null;const e=imgs.get(p);if(e)return e.img;getImg(p).then(i=>i&&redraw());return null};
+const V={home:txt.home,docs:txt.documents,open:txt.charges,clients:txt.clients,report:txt.report,details:txt.myDetails};
+const shift=(m,n)=>{const d=new Date(+m.slice(0,4),+m.slice(5)-1+n,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+const months=(f,t)=>{const l=[];for(let m=f;m<=t&&l.length<600;m=shift(m,1))l.push(m);return l};
+const range=()=>{const n=today().slice(0,7),y=n.slice(0,4),p=S.hp??=years().includes(+y)?'ytd':'m12';
+ if(p[0]=='y'&&p!='ytd')return[p.slice(1)+'-01',p.slice(1)+'-12'];
+ if(p=='x'){let f=S.hf||y+'-01',t=S.ht||n;return f>t?[t,f]:[f,t]}
+ return{ytd:[y+'-01',n],cur:[n,n],prev:[shift(n,-1),shift(n,-1)],m3:[shift(n,-2),n],m6:[shift(n,-5),n],m12:[shift(n,-11),n],all:[Math.min(...years())+'-01',n]}[p]};
+const view=()=>V[location.hash.slice(1)]?location.hash.slice(1):'home';
+const opt=(l,v)=>l.map(([a,b])=>`<option value="${esc(a)}"${a==v?' selected':''}>${esc(b)}</option>`).join('');
+
+/* The document itself: one drawing serves both the preview and the PDF */
+const draw=(cv,d)=>{
+ const W=1240,H=1754,x=cv.getContext('2d'),m=d.biz||S.me,c=who(d),logo=d.imp?null:img(m.logo),sign=d.imp?null:img(m.sign),test=m.test,draft=!d.id&&!test,R=W-(m.tpl=='side'?190:100),L=100;cv.width=W;cv.height=H;
+ x.fillStyle='#fff';x.fillRect(0,0,W,H);x.direction='rtl';x.textBaseline='alphabetic';
+ const T=(s,px,py,sz,w=400,col='#222',al='right',mw=1000)=>{x.font=`${w} ${sz}px Heebo,Arial`;x.fillStyle=col;x.textAlign=al;x.fillText(s,px,py,mw)};
+ const band=m.tpl=='band';x.fillStyle=m.color;if(band)x.fillRect(0,0,W,300);if(m.tpl=='side')x.fillRect(W-110,0,110,H);if(m.tpl=='clean')x.fillRect(L,300,R-L,5);
+ const hc=band?'#fff':'#222';
+ if(logo){const r=Math.min(260/logo.width,150/logo.height),lw=logo.width*r,lh=logo.height*r;if(band){x.fillStyle='#fff';x.fillRect(L-14,75-14,lw+28,lh+28)}x.drawImage(logo,L,75,lw,lh)}
+ T(m.name,R,130,54,700,hc,'right',650);T(`${txt.exemptDealer} ${m.num}`,R,185,28,400,hc,'right',650);T([m.addr,m.phone,m.mail].filter(Boolean).join('  |  '),R,232,25,400,hc,'right',750);
+ T(`${TN[d.t]} ${d.n||''}`,R,410,58,700,band?m.color:'#222');T(d.imp?txt.copy:txt.original,L,410,26,400,'#555','left',300);x.fillStyle='#ddd';x.fillRect(L,440,R-L,2);T(dt(d.date),L,505,28,400,'#222','left',400);if(d.t=='d')T(`${txt.payBy} ${dt(d.due||d.date)}`,L,548,28,400,'#222','left',500);if(c.phone)T(`${txt.phone} ${c.phone}`,R,594,26,400,'#555');
+ T(txt.to,R,500,28,400,'#777');T(c.name||txt.clientName,R,550,40,500);
+ const G=(y,h)=>{x.fillStyle='#f4f1f0';x.fillRect(L,y,R-L,64);h.forEach(([s,p,al])=>T(s,p,y+43,28,500,'#222',al))},ln=y=>{x.fillStyle='#ddd';x.fillRect(L,y,R-L,2)};
+ const wr=(s,y,sz,col,lh)=>{x.font=`400 ${sz}px Heebo,Arial`;for(const p of String(s||'').split('\n')){let l='';for(const w of p.split(' ')){if(x.measureText(l+w).width>R-L&&l){T(l,R,y,sz,400,col);y+=lh;l=''}l+=w+' '}T(l,R,y,sz,400,col);y+=lh}return y};
+ let y=640;
+ if(d.t=='r'){T(txt.forWork,R,y+20,28,400,'#777');T(d.desc||txt.workDescription,R,y+68,34,400,'#222','right',R-L);y+=115;const mid=R-430;G(y,[[txt.paymentMethod,R-24,'right'],[txt.date,mid,'right'],[txt.amount,L+24,'left']]);y+=64;for(const p of d.pays||[]){y+=54;T(PM[p.m][1],R-24,y,30);T(p.date?dt(p.date):'',mid,y,30);T(nis(p.amt||0),L+24,y,30,400,'#222','left',280)}y+=28}
+ else{T(d.desc||txt.workDescription,R,y+30,36,500,'#222','right',R-L);y+=65;const q=R-560,u=L+330;G(y,[[txt.details,R-24,'right'],[txt.quantity,q,'center'],[txt.price,u,'left'],[txt.total,L+24,'left']]);y+=64;for(const p of d.items||[]){y+=54;T(p.name||txt.details,R-24,y,30,400,'#222','right',R-q-90);T(String(p.qty),q,y,30,400,'#222','center');T(nis(p.price||0),u,y,30,400,'#222','left',230);T(nis(r2(p.qty*p.price)),L+24,y,30,400,'#222','left',250)}y+=28}
+ ln(y);y+=68;T(d.t=='r'?txt.totalPaid:txt.totalDue,R-24,y,34,600);T(nis(d.amt||0),L+24,y,44,600,m.color,'left',500);y+=100;
+ if(d.t=='d'){T(m.bank,R,y,28,400,'#222','right',R-L);y+=80}
+ if(sign){const k=Math.min(260/sign.width,130/sign.height);x.drawImage(sign,L,y-60,sign.width*k,sign.height*k);T(txt.signatureLabel,L+290,y,28,400,'#222','left')}
+ wr(d.notes,y,30,'#222',44);
+ const f=String(d.foot||'');if(f){ln(H-250);wr(f,H-205,24,'#666',34)}T(`${TN[d.t]} ${d.n||''}, ${txt.issuedOn}${dt(d.date)} ${d.at||''}, ${txt.pageOneOfOne}`,R,H-60,22,400,'#777');T(d.imp?txt.importedCopy:test?txt.testDocument:draft?txt.preview:'',L,H-60,22,400,'#777','left');
+ x.save();x.translate(W/2,1290);x.rotate(-.4);T(d.st=='cancel'?txt.cancelled:d.imp?txt.copy:test?txt.testMark:draft?txt.previewMark:'',0,0,210,700,'rgba(0,0,0,.05)','center');x.restore();
+};
+const repPage=(l,all,name,pg,n)=>{const cv=document.createElement('canvas'),W=1240,H=1754,R=1150,L=90,x=cv.getContext('2d'),m=S.me;cv.width=W;cv.height=H;x.fillStyle='#fff';x.fillRect(0,0,W,H);x.direction='rtl';
+ const fit=(s,w)=>{s=String(s);if(x.measureText(s).width<=w)return s;while(s&&x.measureText(s+'…').width>w)s=s.slice(0,-1);return s+'…'},T=(s,px,y,sz,w=400,col='#222',al='right',mw=1000)=>{x.font=`${w} ${sz}px Heebo,Arial`;x.fillStyle=col;x.textAlign=al;x.fillText(fit(s,mw),px,y)};
+ T(txt.incomeReport,R,125,46,700,m.color);T(name,R,172,28);T(m.name,L,115,30,600,'#222','left',500);T(`${txt.exemptDealer} ${m.num}`,L,155,24,400,'#555','left',500);
+ T(`${txt.total} ${nis(sum(all))}`,R,235,34,600);T(`${all.length} ${txt.receipts}`,L,235,26,400,'#555','left');
+ const C=[[R-16,'right',150],[R-180,'right',90],[R-290,'right',230],[R-535,'right',255],[R-805,'right',130],[L+16,'left',130]],row=(v,y,w)=>v.forEach((s,i)=>T(s,C[i][0],y,24,w,'#222',C[i][1],C[i][2]));
+ x.fillStyle='#ece6e4';x.fillRect(L,275,R-L,54);row([txt.date,txt.receipt,txt.client,txt.description,txt.payment,txt.amount],311,600);
+ l.forEach((d,i)=>{const y=329+i*52;if(i%2){x.fillStyle='#f8f4f2';x.fillRect(L,y,R-L,52)}row([dt(d.date),d.n,who(d).name,d.desc,d.pays.length>1?txt.split:PM[d.pays[0].m][0],nis(d.amt)],y+35,400)});
+ T(m.test?txt.testReport:'',R,H-60,22,400,'#777');T(`${txt.page} ${pg} ${txt.of} ${n}`,L,H-60,22,400,'#777','left');return cv};
+let found=null;
+const parseCsv=t=>{const o=[];let w=[],v='',Q=false;t=t.replace(/^\ufeff/,'');for(let i=0;i<t.length;i++){const c=t[i];if(Q){if(c=='"'){if(t[i+1]=='"'){v+=c;i++}else Q=false}else v+=c}else if(c=='"')Q=true;else if(c==','){w.push(v);v=''}else if(c=='\n'){w.push(v.replace(/\r$/,''));if(w.length>1)o.push(w);w=[];v=''}else v+=c}if(v||w.length){w.push(v);if(w.length>1)o.push(w)}return o};
+const unzip=async b=>{const v=new DataView(b),o=[];let e=b.byteLength-22;while(e>=0&&v.getUint32(e,true)!=0x06054b50)e--;if(e<0)throw 0;let p=v.getUint32(e+16,true);for(let i=v.getUint16(e+10,true);i--;){const m=v.getUint16(p+10,true),z=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),h=v.getUint32(p+42,true),name=new TextDecoder().decode(new Uint8Array(b,p+46,nl));if(name.endsWith('.csv')){const st=h+30+v.getUint16(h+26,true)+v.getUint16(h+28,true),raw=new Blob([new Uint8Array(b,st,z)]);o.push(await(m?new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))):new Response(raw)).text())}p+=46+nl+v.getUint16(p+30,true)+v.getUint16(p+32,true)}return o};
+const readImport=async f=>{const b=await f.arrayBuffer(),u=new Uint8Array(b),list=u[0]==80&&u[1]==75?await unzip(b):[new TextDecoder().decode(b)];
+ for(const t of list){const [h,...rows]=parseCsv(t),ix=k=>h.indexOf(k),K={n:ix(txt.importColumns.number),t:ix(txt.importColumns.type),pd:ix(txt.importColumns.paidOn),d:ix(txt.importColumns.date),desc:ix(txt.importColumns.description),pt:ix(txt.importColumns.paymentName),m:ix(txt.importColumns.method),cl:ix(txt.importColumns.client),key:ix(txt.importColumns.clientKey),a:ix(txt.importColumns.amount),u:ix(txt.importColumns.url)};
+  if(K.m<0||K.n<0||K.a<0||K.d<0||!rows.length)continue;
+  const iso=x=>/^\d\d\/\d\d\/\d{4}$/.test(x)?x.split('/').reverse().join('-'):null,docs=new Map,cs=new Map;let skip=0;
+  for(const w of rows){const n=+w[K.n],date=iso(w[K.d]),amt=r2(w[K.a]),pt=(w[K.pt]||'').toLowerCase();if(w[K.t]!='400'||!n||!date||isNaN(+w[K.a])){skip++;continue}
+   const key=w[K.key]||w[K.cl];cs.set(key,{key,name:w[K.cl]||txt.noName});let d=docs.get(n);if(!d)docs.set(n,d={n,date,key,desc:w[K.desc],amt:0,pays:[],url:/^https:\/\/api\.greeninvoice\.co\.il\//.test(w[K.u])?w[K.u]:''});
+   d.pays.push({m:pt=='bit'?'bit':pt=='paybox'?'paybox':({1:'cash',2:'check',3:'card',4:'bank',5:'paypal'})[w[K.m]]||'other',date:iso(w[K.pd])||date,amt});d.amt=r2(d.amt+amt)}
+  if(docs.size)return{docs:[...docs.values()],clients:[...cs.values()],skip}}
+ return null};
+const sample=()=>({t:'r',n:S.next.r,date:today(),cs:{name:txt.sampleClient,phone:''},desc:txt.workDescription,amt:1000,pays:[{m:'bank',date:today(),amt:1000}],notes:S.me.notes,foot:S.me.foot});
+const redraw=()=>{const a=$('#tplcv');if(a)draw(a,sample());const b=$('#newcv');if(b&&S.draft)draw(b,readDraft());const c=$('#viewcv');if(c)draw(c,S.docs.find(d=>d.id==c.dataset.id))};
+const fill=(s,d)=>s.replaceAll(txt.placeholders.name,who(d).name).replaceAll(txt.placeholders.type,TN[d.t]).replaceAll(txt.placeholders.number,d.n).replaceAll(txt.placeholders.total,nis(d.amt)).replaceAll(txt.placeholders.description,d.desc).replaceAll(txt.placeholders.business,S.me.name);
+
+const item=d=>{const o=d.st=='open',late=o&&d.due<today();return`<div class="it"><div class="t" data-a="view" data-i="${d.id}"><div class="cut">${esc(who(d).name)}</div><div class="mut cut">${late?('<span class="x">'+txt.overdue+'</span>, '):''}${d.t=='r'?txt.receipt:txt.invoiceShort} ${d.n}, ${dt(d.date)}, ${esc(d.desc)}</div></div><div class="e"><div>${nis(d.amt)}</div>${o?`<button class="txt" data-a="rcpt" data-i="${d.id}">${txt.issueReceipt}</button>`:`<span class="mut">${d.st=='cancel'?txt.cancelled:d.t=='d'?txt.paid:d.pays.length>1?txt.splitPayment:PM[d.pays[0].m][0]}</span>`}</div><button class="ic" data-a="menu" data-i="${d.id}" aria-label="${txt.actions}">${ic('dots')}</button></div>`};
+const lst=(a,t)=>a.length?`<div class="list">${a.map(item).join('')}</div>`:none(t);
+const none=t=>`<p class="mut">${t}</p>`;
+const R={
+home(){const [f,t]=range(),a=inc().filter(d=>d.date.slice(0,7)>=f&&d.date.slice(0,7)<=t),o=open(),now=today().slice(0,7),ms=months(f,t);let bars;
+ if(ms.length==1)bars=[...new Set(a.map(d=>d.date))].sort().map(k=>({k:f,l:+k.slice(8),n:dt(k),v:sum(a.filter(d=>d.date==k))}));
+ else if(ms.length>24)bars=[...new Set(ms.map(m=>m.slice(0,4)))].map(y=>({k:y,l:y,n:y,v:sum(a.filter(d=>d.date.startsWith(y)))}));
+ else{const two=f.slice(0,4)!=t.slice(0,4);bars=ms.map((m,i)=>({k:m,l:+m.slice(5)+(two?`<br>${i==0||m.endsWith('-01')?m.slice(0,4):'&nbsp;'}`:''),n:M[+m.slice(5)-1]+' '+m.slice(0,4),v:sum(a.filter(d=>d.date.startsWith(m)))}))}
+ const mx=Math.max(...bars.map(b=>b.v),1),all=months(`${Math.min(...years())}-01`,now).reverse().map(m=>[m,M[+m.slice(5)-1]+' '+m.slice(0,4)]);
+ return`<h1>${txt.income}</h1><div class="per"><select id="hp" aria-label="${txt.period}">${opt([['ytd',txt.yearToDate],['cur',txt.thisMonth],['prev',txt.lastMonth],['m3',('3 '+txt.lastMonths)],['m6',('6 '+txt.lastMonths)],['m12',('12 '+txt.lastMonths)],...years().map(y=>['y'+y,(txt.yearOf+' ')+y]),['all',txt.allTime],['x',txt.pickMonths]],S.hp)}</select>${S.hp=='x'?`<span><select id="hf" aria-label="${txt.fromMonth}">${opt(all,f)}</select>${txt.until}<select id="ht" aria-label="${txt.toMonth}">${opt(all,t)}</select></span>`:''}</div>
+ <div class="big">${nis(sum(a))}</div><p class="mut">${a.length} ${txt.receipts}${ms.length>1?`, ${txt.average} ${nis(Math.round(sum(a)/ms.length))} ${txt.perMonth}`:''}</p>
+ ${a.length?`<div class="chart${bars.length>14?' many':''}">${bars.map(b=>`<button data-a="month" data-i="${b.k}" class="${b.k==now&&ms.length>1?'now':''}" aria-label="${b.n} ${nis(b.v)}"><span>${b.v?(b.v/1000).toFixed(1):''}</span><i style="height:${b.v/mx*140}px"></i><span>${b.l}</span></button>`).join('')}</div>`:('<p class="mut" style="margin-block:30px">'+txt.noReceiptsInPeriod+'</p>')}
+ <div class="row sp" style="margin-bottom:10px"><h2>${txt.openCharges}</h2><span>${nis(sum(o))}</span></div>${lst(o,txt.noOpenCharges)}`},
+docs(){const l=S.docs.filter(d=>(!ft||d.t==ft)&&(!fm||d.date.startsWith(yr)&&mon(d)==fm)&&(!q||(who(d).name+d.desc+d.n).includes(q))).sort((a,b)=>b.date.localeCompare(a.date)||b.n-a.n);
+ return`<div class="page"><h1>${txt.documents}</h1><div class="filt"><input id="q" type="search" placeholder="${txt.search}" aria-label="${txt.searchHint}" value="${esc(q)}"><select id="ft" aria-label="${txt.documentType}">${opt([['',txt.allTypes],['r',txt.receipts],['d',txt.invoices]],ft)}</select><select id="fm" aria-label="${txt.month}">${opt([['',txt.allMonths],...M.map((x,i)=>[i+1,x+' '+yr])],fm)}</select></div>${lst(l,txt.noDocuments)}</div>`},
+clients(){const l=S.clients.filter(c=>(c.name+c.mail+c.phone).includes(cq)).sort((a,b)=>a.name.localeCompare(b.name,'he'));
+ return`<div class="page"><div class="row sp"><h1>${txt.clients}</h1><button data-a="client">${txt.newClient}</button></div><input id="cq" type="search" aria-label="${txt.searchClient}" placeholder="${txt.search}" value="${esc(cq)}"><div class="list">${l.map(c=>`<div class="it"><div class="t" data-a="hist" data-i="${c.id}"><div class="cut">${esc(c.name)}</div><div class="mut cut">${[c.phone,c.mail].filter(Boolean).map(x=>`<bdi>${esc(x)}</bdi>`).join(', ')||txt.noContact}</div></div><div class="e"><div>${nis(sum(inc().filter(d=>d.c==c.id)))}</div></div><button class="ic" data-a="cmenu" data-i="${c.id}" aria-label="${txt.actions}">${ic('dots')}</button></div>`).join('')||none(txt.noClients)}</div></div>`},
+open(){const o=open();return`<div class="page"><div class="row sp"><h1>${txt.openCharges}</h1><h1>${nis(sum(o))}</h1></div>${lst(o,txt.noOpenCharges)}</div>`},
+report(){const a=repDocs(),ms=M.map((n,i)=>[n,sum(a.filter(d=>mon(d)==i+1))]).filter(x=>x[1]),mx=Math.max(...ms.map(x=>x[1]),1);
+ return`<div class="page"><div class="row sp"><h1>${txt.incomeReport}</h1><div class="row"><button data-a="csv" aria-label="${txt.downloadReportAs}CSV">CSV</button><button data-a="rpdf" aria-label="${txt.downloadReportAs}PDF">PDF</button></div></div><div class="row"><select id="yr" aria-label="${txt.year}">${opt(years().map(y=>[y,y]),yr)}</select><select id="per" aria-label="${txt.period}">${opt([['',txt.wholeYear],...[1,3,5,7,9,11].map(i=>[i,`${M[i-1]}-${M[i]}`])],per)}</select></div><div><div class="big">${nis(sum(a))}</div><p class="mut">${a.length} ${txt.receipts}</p></div><div>${ms.map(([n,v])=>`<div class="hb"><span>${n}</span><i style="width:${v/mx*100}%"></i><span>${nis(v)}</span></div>`).join('')||none(txt.noReceiptsInPeriod)}</div></div>`},
+details(){const m=S.me,f=(k,l,t='text')=>`<label>${l}<input id="me-${k}" data-k="${k}" type="${t}" value="${esc(m[k])}"></label>`,ck=(k,l)=>`<label class="chk"><input type="checkbox" id="me-${k}" data-k="${k}"${m[k]?' checked':''}>${l}</label>`;
+const ta=(k,l,r)=>`<label>${l}<textarea id="me-${k}" data-k="${k}" rows="${r}">${esc(m[k])}</textarea></label>`;
+ return`<div class="page"><h1>${txt.myDetails}</h1><div class="grid"><div class="st"><h2>${txt.business}</h2>${f('name',txt.businessName)}${f('num',txt.taxId)}${f('phone',txt.phone,'tel')}${f('mail',txt.email,'email')}${f('addr',txt.address)}<label>${txt.bankDetails}<input id="bank" maxlength="500" value="${esc(m.bank)}"></label><div class="row"><button data-a="bank">${txt.updateBankDetails}</button></div>
+ <h2 style="margin-top:12px">${txt.numbering}</h2><div class="row"><label style="flex:1">${txt.nextReceipt}<input id="num-r" type="number" inputmode="numeric" min="1" step="1" value="${next('r')}"></label><label style="flex:1">${txt.nextInvoice}<input id="num-d" type="number" inputmode="numeric" min="1" step="1" value="${next('d')}"></label></div><p class="mut">${txt.numberingHint}</p>
+ <h2 style="margin-top:12px">${txt.emails}</h2>${ck('auto',txt.emailOnIssue)}${ck('rem',txt.emailReminders)}${f('days',txt.reminderDays,'number')}${f('subj',txt.emailSubject)}${ta('body',txt.emailBody,7)}<div class="row"><button data-a="mail">${txt.previewEmail}</button></div></div>
+ <div class="st"><h2>${txt.documentDesign}</h2><div class="seg">${[['band',txt.templateBand],['clean',txt.templateClean],['side',txt.templateSide]].map(([k,l])=>`<button data-a="tpl" data-i="${k}" aria-pressed="${m.tpl==k}">${l}</button>`).join('')}</div><div class="row sw" style="gap:16px;padding:6px">${[['#c93a25',txt.red],['#1f5fa8',txt.blue],['#0b7a75',txt.teal],['#8a2d5c',txt.wine],['#2b2b2b',txt.black]].map(([k,l])=>`<button data-a="color" data-i="${k}" style="background:${k}" aria-label="${l}" aria-pressed="${m.color==k}"></button>`).join('')}</div><label>${txt.logo}<input type="file" id="logo" accept="image/png,image/jpeg,image/webp" style="display:block;max-width:100%"></label>${m.logo?('<button data-a="nologo" data-i="logo">'+txt.removeLogo+'</button>'):''}<label>${txt.signature}<input type="file" id="sign" accept="image/png,image/jpeg,image/webp" style="display:block;max-width:100%"></label>${m.sign?('<button data-a="nologo" data-i="sign">'+txt.removeSignature+'</button>'):''}${ta('notes',txt.defaultNotes,2)}${ta('foot',txt.defaultFooter,2)}<canvas id="tplcv" role="img" aria-label="${txt.templatePreview}"></canvas></div></div>
+ <div class="row"><button data-a="import">${txt.importFromMorning}</button><button data-a="logout">${txt.signOut}</button></div></div>`}};
+const repDocs=()=>inY(yr).filter(d=>!per||mon(d)==+per||mon(d)==+per+1).sort((a,b)=>a.date.localeCompare(b.date));
+const render=()=>{const v=view();$('#biz').textContent=S.me.name;$('#nav').innerHTML=Object.entries(V).map(([k,l])=>`<a href="#${k}"${k=='report'||k=='details'?' class="d"':''}${k==v?' aria-current="page"':''}>${P[k]?ic(k):''}${l}</a>`).join('')+`<button data-a="more"${v=='report'||v=='details'?' aria-current="page"':''}>${ic('more')}${txt.more}</button>`;$('#main').innerHTML=R[v]();redraw()};
+const dlg=(h,sm)=>{const d=$('#dlg');d.className=sm?'sm':'';d.innerHTML=h;if(!d.open)d.showModal();d.scrollTop=0;redraw()};
+const next=t=>S.next[t];
+const plus=n=>{const d=new Date();d.setDate(d.getDate()+n);return[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
+const payRow=p=>`<div class="pay"><select data-p="m" aria-label="${txt.paymentMethod}">${opt(Object.entries(PM).map(([k,v])=>[k,v[0]]),p.m)}</select><input data-p="date" type="date" required aria-label="${txt.paymentDate}" value="${esc(p.date)}"><input data-p="amt" type="number" inputmode="decimal" min="0.01" step="0.01" required placeholder="${txt.amount}" aria-label="${txt.amount}" value="${esc(p.amt||'')}"><button type="button" class="ic" data-a="delpay" aria-label="${txt.removeRow}">${ic('x')}</button></div>`;
+
+const itRow=p=>`<div class="pay itm"><input data-p="name" required maxlength="60" placeholder="${txt.details}" aria-label="${txt.details}" value="${esc(p.name)}"><input data-p="qty" type="number" inputmode="decimal" min="0.01" step="0.01" required aria-label="${txt.quantity}" value="${esc(p.qty)}"><input data-p="price" type="number" inputmode="decimal" min="0.01" step="0.01" required placeholder="${txt.price}" aria-label="${txt.price}" value="${esc(p.price||'')}"><button type="button" class="ic" data-a="delpay" aria-label="${txt.removeRow}">${ic('x')}</button></div>`;
+const readDraft=()=>{const g=i=>$('#n-'+i)?.value??'',t=$('#nf').dataset.t,pays=[...document.querySelectorAll('.pay:not(.itm)')].map(r=>({m:r.querySelector('[data-p=m]').value,date:r.querySelector('[data-p=date]').value,amt:r2(r.querySelector('[data-p=amt]').value)}));
+ const items=[...document.querySelectorAll('.itm')].map(r=>({name:r.querySelector('[data-p=name]').value,qty:r2(r.querySelector('[data-p=qty]').value),price:r2(r.querySelector('[data-p=price]').value)}));
+ return{...S.draft,t,items:t=='d'?items:S.draft.items,c:g('c'),desc:g('desc'),notes:g('notes'),foot:g('foot'),pays:t=='r'?pays:S.draft.pays,amt:t=='r'?r2(sum(pays)):r2(items.reduce((a,p)=>a+p.qty*p.price,0)),due:t=='d'?g('due'):S.draft.due,date:today(),n:next(t)}};
+const blank=()=>({t:'r',c:S.clients[0]?.id,desc:'',amt:'',due:plus(14),pays:[{m:'bank',date:today(),amt:''}],items:[{name:'',qty:1,price:''}],notes:S.me.notes,foot:S.me.foot,ref:null});
+const sync=()=>{S.draft=readDraft();const t=$('#tot');if(t)t.textContent=nis(S.draft.amt);redraw()};
+const form=()=>{const d=S.draft,r=d.t=='r',ref=d.ref&&S.docs.find(x=>x.id==d.ref);
+ dlg(`<form id="nf" data-t="${d.t}" class="st"><div class="row sp"><h1>${r?txt.receipt:txt.invoice} ${next(d.t)}</h1><button type="button" class="ic" data-a="close" aria-label="${txt.close}">${ic('x')}</button></div><div class="grid"><div class="st">${ref?`<p class="mut">${txt.byInvoice} ${ref.n}</p>`:`<div class="seg"><button type="button" data-a="type" data-i="r" aria-pressed="${r}">${txt.receipt}</button><button type="button" data-a="type" data-i="d" aria-pressed="${!r}">${txt.invoice}</button></div>`}
+ <label>${txt.client}<select id="n-c">${opt(S.clients.map(c=>[c.id,c.name]),d.c)}</select></label><label>${txt.description}<input id="n-desc" required maxlength="70" value="${esc(d.desc)}"></label>
+ ${r?`<div><div class="mut" style="margin-bottom:4px">${txt.whatWasPaid}</div>${d.pays.map(payRow).join('')}<div class="row sp" style="margin-top:8px"><button type="button" class="txt" data-a="addpay">${txt.addPayment}</button><span>${txt.total} <b id="tot">${nis(sum(d.pays.map(p=>({amt:+p.amt||0}))))}</b></span></div></div>`:`<div><div class="row mut" style="margin-bottom:4px">${txt.itemColumns}</div>${d.items.map(itRow).join('')}<div class="row sp" style="margin-top:8px"><button type="button" class="txt" data-a="addpay">${txt.addRow}</button><span>${txt.total} <b id="tot">${nis(r2(d.items.reduce((a,p)=>a+p.qty*p.price,0)))}</b></span></div></div><label>${txt.payBy}<input id="n-due" type="date" required value="${esc(d.due)}"></label>`}
+ <label>${txt.notes}<textarea id="n-notes" rows="2">${esc(d.notes)}</textarea></label><label>${txt.footer}<textarea id="n-foot" rows="2">${esc(d.foot)}</textarea></label>
+ <label class="chk"><input type="checkbox" id="n-send"${S.me.auto?' checked':''}>${txt.emailToClient}</label><button class="main">${r?txt.issueReceipt:txt.issueInvoice}</button></div><canvas id="newcv" role="img" aria-label="${txt.documentPreview}"></canvas></div></form>`)};
+const newDoc=c=>{if(!S.clients.length){A.client();toast(txt.addClientFirst);return}if(c||!S.draft||S.draft.ref)S.draft={...blank(),...(c?{c}:{})};form()};
+const mailDlg=(d,msg)=>{const c=cl(d.c);dlg(`<div class="st"><h2>${msg||txt.emailWillLook}</h2><p class="mut">${txt.emailNotConnected}PDF ${txt.andSendIt}</p><div><b>${txt.emailTo}</b> <bdi>${esc(d.id?c.mail||txt.noClientEmail:'client@example.com')}</bdi></div><div><b>${txt.emailSubjectLabel}</b> ${esc(fill(S.me.subj||SUBJ,d))}</div><div class="mail">${esc(fill(S.me.body||BODY,d))}</div><div class="row">${d.id?`<button class="main" data-a="pdf" data-i="${d.id}">${txt.download} PDF</button>`:''}<button data-a="close">${txt.close}</button></div></div>`,1)};
+const put=(name,data)=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
+const docPdf=async d=>{await document.fonts.ready;await Promise.all([getImg(d.imp?null:(d.biz||S.me).logo),getImg(d.imp?null:(d.biz||S.me).sign)]);const c=document.createElement('canvas');draw(c,d);const p=new jspdf.jsPDF({unit:'mm',format:'a4'});p.addImage(c.toDataURL('image/jpeg',.92),'JPEG',0,0,210,297);return p.output('blob')};
+const A={
+ close(){$('#dlg').close()},new(i){newDoc(i)},month(i){yr=+i.slice(0,4);fm=i.length>4?+i.slice(5):'';ft='r';q='';location.hash='docs'},hist(i){q=cl(i).name;fm=ft='';A.close();location.hash='docs';render()},
+ type(i){sync();S.draft.t=i;form()},addpay(){if(document.querySelectorAll('.pay').length>9)return toast(txt.maxRows);sync();S.draft.t=='r'?S.draft.pays.push({m:'bank',date:today(),amt:''}):S.draft.items.push({name:'',qty:1,price:''});form()},delpay(_,b){if(document.querySelectorAll('.pay').length<2)return toast(txt.minRows);b.closest('.pay').remove();sync()},
+ rcpt(i){const d=S.docs.find(d=>d.id==i);S.draft={...blank(),c:d.c,desc:d.desc,ref:d.id,pays:[{m:'bank',date:today(),amt:d.amt}]};form()},
+ more(){dlg(('<div class="menu"><a href="#report" data-a="close">'+txt.incomeReport+'</a><a href="#details" data-a="close">'+txt.myDetails+'</a></div>'),1)},
+ menu(i){const d=S.docs.find(d=>d.id==i),b=(a,l)=>`<button data-a="${a}" data-i="${i}">${l}</button>`;dlg(`<h2>${TN[d.t]} ${d.n}</h2><div class="menu">${b('view',txt.view)}${b('pdf',(txt.download+' PDF'))}${d.imp?(d.url?`<a href="${esc(d.url)}" target="_blank" rel="noopener">${txt.originalInMorning}</a>`:''):b('mail',d.st=='open'?txt.sendReminder:txt.sendEmail)}${d.st=='open'?b('rcpt',txt.issueReceipt):''}${d.st=='cancel'||d.imp?'':b('cancel',txt.cancelDocument)}</div>`,1)},
+ cmenu(i){const b=(a,l)=>`<button data-a="${a}" data-i="${i}">${l}</button>`;dlg(`<h2>${esc(cl(i).name)}</h2><div class="menu">${b('new',txt.newDocument)}${b('hist',txt.allDocuments)}${b('client',txt.editDetails)}</div>`,1)},
+ view(i){const d=S.docs.find(d=>d.id==i);dlg(`<div class="st"><div class="row sp"><h2>${TN[d.t]} ${d.n}</h2><button class="ic" data-a="close" aria-label="${txt.close}">${ic('x')}</button></div><canvas id="viewcv" data-id="${d.id}" role="img" aria-label="${TN[d.t]} ${d.n}, ${esc(cl(d.c).name)}, ${nis(d.amt)}"></canvas><div class="row"><button class="main" data-a="pdf" data-i="${d.id}">${txt.download} PDF</button>${d.imp?'':`<button data-a="mail" data-i="${d.id}">${txt.sendEmail}</button>`}</div></div>`,1)},
+ pdf(i,b){run(async()=>{const d=S.docs.find(d=>d.id==i);put(`${d.t=='r'?'receipt':'invoice'}-${d.n}.pdf`,await docPdf(d))},b)},
+ mail(i){mailDlg(i?S.docs.find(d=>d.id==i):sample())},
+ cancel(i){const d=S.docs.find(d=>d.id==i);dlg(`<form id="xf" data-i="${i}" class="st"><h2>${txt.cancellation} ${TN[d.t]} ${d.n}</h2><p>${txt.cancelWarning}</p><label>${txt.reason}<input id="x-why" maxlength="300"></label><div class="row"><button class="main">${txt.cancelDocument}</button><button type="button" data-a="close">${txt.back}</button></div></form>`,1)},
+ client(i){const c=i?cl(i):{name:'',mail:'',phone:''};dlg(`<form id="cf" data-i="${i||''}" class="st"><h2>${i?txt.editClient:txt.newClient}</h2><label>${txt.name}<input id="c-name" required value="${esc(c.name)}"></label><label>${txt.email}<input id="c-mail" type="email" required value="${esc(c.mail)}"></label><label>${txt.phone}<input id="c-phone" type="tel" value="${esc(c.phone)}"></label><label class="chk"><input type="checkbox" id="c-ok"${c.ok?" checked":""}>${txt.clientConsent}</label><div class="row"><button class="main">${txt.save}</button><button type="button" data-a="close">${txt.close}</button></div></form>`,1)},
+ import(){dlg(`<div class="st"><div class="row sp"><h2>${txt.importFromMorning}</h2><button class="ic" data-a="close" aria-label="${txt.close}">${ic('x')}</button></div><p>${txt.importHint}</p><input type="file" id="imp" accept=".zip,.csv,application/zip,text/csv" aria-label="${txt.reportFile}" style="max-width:100%"><div id="impo" role="status"></div><p class="mut">${txt.importNote}</p></div>`,1)},
+ doimport(_,b){if(found)run(async()=>{const r=await rpc('import_receipts',{p_business:S.me.id,p_rows:found.docs.map(d=>({number:d.n,date:d.date,client:found.clients.find(c=>c.key==d.key).name,client_key:d.key,description:d.desc,url:d.url,payments:d.pays.map(p=>({method:p.m,paid_on:p.date,amount:p.amt}))}))});found=null;await load();S.hp=null;q=fm=ft=per=cq='';A.close();location.hash='home';render();toast(`${txt.imported} ${r.added} ${txt.receipts}${r.skipped?`, ${r.skipped} ${txt.alreadyThere}`:''}`)},b)},
+ rpdf(){if(!window.jspdf)return toast((txt.thePart+'PDF '+txt.didNotLoad));const a=repDocs();if(!a.length)return toast(txt.noReceiptsInPeriod);
+  const N=25,n=Math.ceil(a.length/N),p=new jspdf.jsPDF({unit:'mm',format:'a4'}),per_=per?`${M[per-1]}-${M[per]} ${yr}`:`${txt.yearOf} ${yr}`;
+  for(let i=0;i<n;i++){const c=repPage(a.slice(i*N,i*N+N),a,per_,i+1,n);if(i)p.addPage();p.addImage(c.toDataURL('image/jpeg',.92),'JPEG',0,0,210,297)}
+  put(`income-${yr}${per?'-'+per:''}.pdf`,p.output('blob'))},
+ csv(){const f=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"',a=repDocs();put(`income-${yr}${per?'-'+per:''}.csv`,new Blob(['\ufeff'+[[txt.date,txt.receiptNumber,txt.client,txt.description,txt.paymentMethod,txt.amount],...a.map(d=>[dt(d.date),d.n,who(d).name,d.desc,d.pays.map(p=>PM[p.m][1]).join(' + '),d.amt]),['','','','',txt.total,sum(a)]].map(r=>r.map(f).join(',')).join('\r\n')],{type:'text/csv'}))},
+ tpl(i){set({tpl:i})},color(i){set({color:i})},nologo(i){set({[i]:''})},
+ bank(_,b){run(async()=>{await rpc('set_bank_details',{p_business:S.me.id,p_details:$('#bank').value.trim()});S.me.bank=$('#bank').value.trim();toast(txt.bankDetailsUpdated)},b)},
+ async logout(){await sb.auth.signOut({scope:'local'})}};
+/* Settings save by themselves shortly after typing stops */
+let pend={},pt;
+const flush=async()=>{clearTimeout(pt);const p=pend;pend={};if(!Object.keys(p).length)return;try{ok(await sb.from('businesses').update(Object.fromEntries(Object.entries(p).map(([k,v])=>[ME[k],v===''&&(k=='logo'||k=='sign')?null:v]))).eq('id',S.me.id).select('id').single())}catch(e){toast((txt.notSaved+' ')+say(e))}};
+const later=o=>{Object.assign(S.me,o);Object.assign(pend,o);clearTimeout(pt);pt=setTimeout(flush,700)};
+const set=o=>{later(o);flush();render()};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset.i,b)});
+document.addEventListener('input',e=>{const t=e.target,k=t.dataset.k;
+ if(k){const v=t.type=='checkbox'?t.checked:t.value;if(k=='name'&&!v.trim()||k=='days'&&!(+v>=1&&+v<=365))return;later({[k]:k=='days'?+v:v});$('#biz').textContent=S.me.name;redraw()}
+ else if(t.id=='q'||t.id=='cq'){const p=t.selectionStart;t.id=='q'?q=t.value:cq=t.value;render();const n=$('#'+t.id);n.focus();n.setSelectionRange(p,p)}
+ else if(t.closest('#nf')&&t.id!='n-send')sync()});
+document.addEventListener('change',e=>{const t=e.target;if(t.id=='yr')yr=+t.value;else if(t.id=='hp'){if(t.value=='x')[S.hf,S.ht]=range();S.hp=t.value}else if(t.id=='hf'||t.id=='ht'){[S.hf,S.ht]=range();S[t.id]=t.value}else if(t.id=='ft')ft=t.value;else if(t.id=='fm')fm=t.value;else if(t.id=='per')per=t.value;else if(t.id=='logo'||t.id=='sign'){const f=t.files[0];if(!f)return;const i=new Image,u=URL.createObjectURL(f);i.onload=()=>{const r=Math.min(1,520/i.width,300/i.height),c=document.createElement('canvas');c.width=i.width*r;c.height=i.height*r;c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);const k=t.id;c.toBlob(b=>run(async()=>{const p=`${S.me.id}/brand/${k}-${Date.now()}.png`;ok(await sb.storage.from('files').upload(p,b,{contentType:'image/png'}));await getImg(p);set({[k]:p});toast(txt.imageSaved)}),'image/png')};i.onerror=()=>toast(txt.imageFailed);i.src=u;return}else if(t.id=='num-r'||t.id=='num-d'){const k=t.id.slice(4),v=Math.trunc(+t.value);run(async()=>{try{S.next[k]=await rpc('set_next_number',{p_business:S.me.id,p_type:k=='r'?'receipt':'invoice',p_number:v});toast(`${k=='r'?txt.nextReceipt:txt.nextInvoice}: ${v}`)}finally{render()}});return}else if(t.id=='imp'){const f=t.files[0],o=$('#impo');if(!f)return;found=null;readImport(f).catch(()=>null).then(x=>{found=x;if(!x){o.textContent=txt.importEmpty;return}const ds=x.docs.map(d=>d.date).sort();o.innerHTML=`<div class="list"><div class="hb" style="grid-template-columns:1fr auto"><span>${txt.receipts}</span><span>${x.docs.length}</span></div><div class="hb" style="grid-template-columns:1fr auto"><span>${txt.clients}</span><span>${x.clients.length}</span></div><div class="hb" style="grid-template-columns:1fr auto"><span>${txt.total}</span><span>${nis(sum(x.docs))}</span></div><div class="hb" style="grid-template-columns:1fr auto"><span>${txt.dates}</span><span>${dt(ds[0])} ${txt.until} ${dt(ds.at(-1))}</span></div></div>${x.skip?`<p class="mut">${x.skip} ${txt.rowsSkipped}</p>`:''}<button class="main" data-a="doimport" style="margin-top:12px">${txt.importAction}</button>`});return}else return;render()});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,b=f.querySelector('button.main');
+ if(f.id=='nf')run(async()=>{const d=readDraft(),mail=$('#n-send').checked;
+  S.draft={...d,rid:S.draft.rid||crypto.randomUUID()}; // the same id on a retry never issues twice
+  const x=await rpc('issue_document',{p:{type:d.t=='r'?'receipt':'invoice',request_id:S.draft.rid,business_id:S.me.id,client_id:d.c,description:d.desc,notes:d.notes,footer:d.foot,due_date:d.t=='d'?d.due:null,source_invoice_id:d.t=='r'?d.ref:null,payments:d.t=='r'?d.pays.map(p=>({method:p.m,paid_on:p.date,amount:p.amt})):null,items:d.t=='d'?d.items.map(p=>({name:p.name,quantity:p.qty,unit_price:p.price})):null}});
+  S.draft=null;await load();yr=+x.issue_date.slice(0,4);render();const n=S.docs.find(d=>d.id==x.id),m=`${TN[n.t]} ${n.n} ${n.t=='r'?txt.createdReceipt:txt.createdInvoice}`;if(mail)mailDlg(n,m);else{A.view(n.id);toast(m)}},b);
+ if(f.id=='xf')run(async()=>{await rpc('cancel_document',{p_document:f.dataset.i,p_reason:$('#x-why').value.trim()});await load();A.close();render();toast(txt.documentCancelled)},b);
+ if(f.id=='cf')run(async()=>{const i=f.dataset.i,old=i&&cl(i),yes=$('#c-ok').checked,v={name:$('#c-name').value.trim(),email:$('#c-mail').value.trim(),phone:$('#c-phone').value.trim()};if(!old||old.ok!=yes)v.consent_at=yes?new Date().toISOString():null;
+  ok(i?await sb.from('clients').update(v).eq('id',i).select('id').single():await sb.from('clients').insert({...v,business_id:S.me.id}).select('id').single());await load();A.close();render();toast(txt.clientSaved)},b);
+ if(f.id=='gf')gateSubmit(b);
+});
+addEventListener('hashchange',()=>{if(S.me.id){render();scrollTo(0,0)}});
+addEventListener('pagehide',flush);
+
+/* Sign-in */
+let G={step:'mail',mail:''};
+const gate=(err='')=>{$('#app').hidden=true;const g=$('#gate');g.hidden=false;const back=('<button type="button" class="txt" data-a="gback">'+txt.otherEmail+'</button>');
+ g.innerHTML=`<form id="gf"><h1>recibo</h1>${{
+ mail:`<label>${txt.email}<input id="mail" type="email" autocomplete="username" required value="${esc(G.mail)}"></label><button class="main">${txt.sendCode}</button><button type="button" data-a="gpw">${txt.signInWithPassword}</button>`,
+ code:`<p>${txt.codeSentTo} <bdi>${esc(G.mail)}</bdi></p><label>${txt.code}<input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required></label><button class="main">${txt.signIn}</button>${back}`,
+ pw:`<label>${txt.email}<input id="mail" type="email" autocomplete="username" required value="${esc(G.mail)}"></label><label>${txt.password}<input id="pw" type="password" autocomplete="current-password" required></label><button class="main">${txt.signIn}</button><button type="button" class="txt" data-a="gback">${txt.signInWithCode}</button>`,
+ name:`<p>${txt.askBusinessName}</p><label>${txt.businessName}<input id="bname" required maxlength="120"></label><button class="main">${txt.continue}</button><button type="button" class="txt" data-a="logout">${txt.signOut}</button>`,
+ wait:('<p class="mut">'+txt.loading+'</p>')}[G.step]}<div class="err" role="alert">${esc(err)}</div></form>`;g.querySelector('input:not([value]),input')?.focus()};
+A.gpw=()=>{G.mail=$('#mail').value.trim();G.step='pw';gate()};A.gback=()=>{G.step='mail';gate()};
+const gateErr=e=>{const c=e?.code||'',m=String(e?.message||e);
+ if(c=='otp_expired'||c=='invalid_credentials'||/token has expired|invalid login/i.test(m))return G.step=='pw'?txt.wrongPassword:txt.wrongCode;
+ if(c=='otp_disabled'||c=='signup_disabled'||c=='user_not_found'||/signups not allowed/i.test(m))return txt.unknownEmail;
+ if(c.startsWith('over_')||e?.status==429)return txt.tooManyRequests;
+ if(c=='email_address_not_authorized')return txt.emailNotAuthorized;return say(e)};
+const gateSubmit=async b=>{if(busy)return;busy=true;b.disabled=true;try{
+ if(G.step=='mail'){G.mail=$('#mail').value.trim();ok(await sb.auth.signInWithOtp({email:G.mail,options:{shouldCreateUser:false}}));G.step='code';gate()}
+ else if(G.step=='code')ok(await sb.auth.verifyOtp({email:G.mail,token:$('#code').value.trim(),type:'email'}));
+ else if(G.step=='pw'){G.mail=$('#mail').value.trim();ok(await sb.auth.signInWithPassword({email:G.mail,password:$('#pw').value}))}
+ else if(G.step=='name'){await rpc('create_business',{p_name:$('#bname').value.trim()});await enter()}
+}catch(e){gate(gateErr(e))}finally{busy=false;b.disabled=false}};
+const enter=async()=>{const kind=await rpc('account_kind');
+ if(!kind||RECIBO.beta&&kind!='test'){await sb.auth.signOut({scope:'local'});G.step='mail';gate(kind?txt.betaOnly:txt.notOnList);return}
+ const b=ok(await sb.from('businesses').select('*').maybeSingle());if(!b){G.step='name';gate();return}
+ S.me=toMe(b);S.me.subj||=SUBJ;S.me.body||=BODY;await load();$('#beta').hidden=!S.me.test;$('#gate').hidden=true;$('#gate').innerHTML='';$('#app').hidden=false;yr=years()[0];render()};
+let uid=null;
+sb.auth.onAuthStateChange((ev,s)=>{const id=s?.user?.id||null;
+ if(id&&id!=uid){uid=id;setTimeout(()=>{G.step='wait';gate();enter().catch(e=>{G.step='mail';uid=null;gate(say(e))})})}
+ else if(!id&&(uid||ev=='INITIAL_SESSION')){uid=null;S={me:{},clients:[],docs:[],next:{r:1001,d:1001},draft:null};imgs.clear();$('#main').innerHTML='';if($('#dlg').open)$('#dlg').close();$('#dlg').innerHTML='';if($('#gate').hidden||G.step!='mail'){G={step:'mail',mail:G.mail};gate()}}});
+document.fonts?.load('700 40px Heebo','\u05d0\u05d1').then(()=>document.fonts.load('400 30px Heebo','\u05d0\u05d1')).then(redraw).catch(()=>{});
+$('#nav').setAttribute('aria-label',txt.mainMenu);$('#beta').textContent=txt.betaBanner;$('#new').textContent=txt.newDocument;
+}
