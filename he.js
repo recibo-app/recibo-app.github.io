@@ -197,6 +197,7 @@ window.TEXT = {
   "totalPaid": "סה\"כ שולם",
   "totalDue": "סה\"כ לתשלום",
   "signatureLabel": "חתימה:",
+  "madeWith": "הופק באמצעות",
   "issuedOn": "הופק ב-",
   "pageOneOfOne": "עמוד 1 מתוך 1",
   "importedCopy": "העתק מיובא. המקור בחשבונית ירוקה",

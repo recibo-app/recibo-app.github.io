@@ -8,7 +8,7 @@ const theme=()=>document.documentElement.dataset.theme,setTheme=k=>{document.doc
 {let k;try{k=localStorage.getItem('recibo-theme')}catch{}setTheme(k)}
 const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const M=txt.months;
-const nis=n=>'₪'+Number(n).toLocaleString('en-US',{maximumFractionDigits:2}),dt=d=>d.split('-').reverse().join('/');
+const nis=n=>'₪'+Number(n).toLocaleString('en-US',{minimumFractionDigits:Math.round(n*100)%100?2:0,maximumFractionDigits:2}),dt=d=>d.split('-').reverse().join('/');
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Jerusalem'}).format(new Date()); // the server uses Israel time too
 const PM={bank:[txt.bankShort,txt.bank],bit:[txt.bit,txt.bit],paybox:[txt.paybox,txt.paybox],cash:[txt.cash,txt.cash],card:[txt.cardShort,txt.card],check:[txt.check,txt.check],paypal:[txt.paypal,txt.paypal],other:[txt.other,txt.other]};
 const P={home:'M4 11l8-7 8 7v9H4z',docs:'M6 3h9l4 4v14H6zM9 12h7M9 16h7',open:'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2',clients:'M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c0-4 4-6 8-6s8 2 8 6',report:'M5 20V11M12 20V4M19 20v-6',details:'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',gear:'M12 8.500a3.500 3.500 0 100 7 3.500 3.500 0 000-7zM19.400 13.500l1.800 1.300-1.900 3.300-2.100-.8a7 7 0 01-2.600 1.500l-.4 2.200h-3.800l-.4-2.200a7 7 0 01-2.600-1.500l-2.100.8-1.900-3.300 1.800-1.300a7 7 0 010-3L2.800 9.200l1.900-3.300 2.100.8a7 7 0 012.600-1.500l.4-2.200h3.800l.4 2.200a7 7 0 012.600 1.500l2.100-.8 1.900 3.300-1.800 1.300a7 7 0 010 3z',up:'M12 19V5M6 11l6-6 6 6',down:'M12 5v14M6 13l6 6 6-6',cbars:'M6 20V10M12 20V4M18 20v-7',cline:'M4 16l5-6 5 4 6-8',ccum:'M4 19c8 0 12-4 16-14',x:'M6 6l12 12M18 6L6 18',dots:'M12 5h.01M12 12h.01M12 19h.01'},ic=k=>`<svg class="i k-${k}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
@@ -96,20 +96,20 @@ const draw=(cv,d)=>{
   const FW='rgba(255,255,255,.88)',used=logo?mark(104,300,136,m.lst):0,room=R-L-(used?used+40:0);
   T(m.name,R,100,42,700,'#fff','right',room);T(dealer,R,140,22,400,FW,'right',room);
   x.fillStyle='rgba(255,255,255,.28)';x.fillRect(L,204,R-L,1.5);y=286}
- else{x.fillStyle=col;x.fillRect(R-84,0,84,12);T(m.name,R,112,42,700,INK,'right',600);T(dealer,R,150,22,400,MUT,'right',500);if(logo){mark(122,300,130);T(info.join('  |  '),R,190,21,400,MUT,'right',640)}else info.forEach((s,i)=>T(s,L,96+i*32,22,400,MUT,'left',420));
+ else{T(m.name,R,112,42,700,INK,'right',600);T(dealer,R,150,22,400,MUT,'right',500);if(logo){mark(122,300,130);T(info.join('  |  '),R,190,21,400,MUT,'right',640)}else info.forEach((s,i)=>T(s,L,96+i*32,22,400,MUT,'left',420));
   rule(236);y=328}
  /* what it is */
- const nw=wide(name+' ',54,700);T(name,R,y,54,700,band?'#fff':INK);T(num,R-nw,y,54,400,band?'#fff':col,'right',360);
- const tag=d.st=='cancel'?`${txt.cancelled} ${d.cat?dt(d.cat):''}`.trim():d.imp?txt.copy:txt.original,tc=band?'#fff':d.st=='cancel'?'#b3261e':MUT,tw=wide(tag,21,500);x.strokeStyle=tc;x.lineWidth=1.5;x.beginPath();x.roundRect?x.roundRect(L,y-34,tw+36,40,20):x.rect(L,y-34,tw+36,40);x.stroke();T(tag,L+18,y-7,21,500,tc,'left');
+ const nw=wide(name+' ',50,700);T(name,R,y,50,700,band?'#fff':INK);T(num,R-nw,y,50,400,band?'#fff':col,'right',360);
+ const tag=d.st=='cancel'?`${txt.cancelled} ${d.cat?dt(d.cat):''}`.trim():d.imp?txt.copy:txt.original,tc=band?'#fff':d.st=='cancel'?'#b3261e':MUT,tw=wide(tag,21,500),tx=R-nw-wide(num,50,400)-24-tw-32;x.strokeStyle=tc;x.lineWidth=1.5;x.beginPath();x.roundRect?x.roundRect(tx,y-33,tw+32,36,18):x.rect(tx,y-33,tw+32,36);x.stroke();T(tag,tx+16,y-8.5,21,500,tc,'left');
  /* who and when */
  if(band){tint(0,336,W,150,0);y=382}else y+=74;
- const C2=r?L+150:L+(R-L)*.42,LB=(s,px,al='right')=>T(s,px,y,20,400,MUT,al);
- LB(txt.to,R);T(c.name||txt.clientName,R,y+36,28,600,INK,'right',r?R-L-190:R-C2-30);if(c.phone)T(c.phone,R,y+68,22,400,MUT);
+ const C2=L+(R-L)*(r?.56:.42),LB=(s,px,al='right')=>T(s,px,y,20,400,MUT,al);
+ LB(txt.to,R);T(c.name||txt.clientName,R,y+36,28,600,INK,'right',R-C2-30);if(c.phone)T(c.phone,R,y+68,22,400,MUT);
  LB(txt.date,C2);T(dt(d.date),C2,y+36,25,500);if(!r){LB(txt.payBy,L,'left');T(dt(d.due||d.date),L,y+36,25,500,INK,'left')}
  /* what for */
  if(band)y=540;else y+=c.phone?124:96;const inv=d.ref&&S.docs.find(x=>x.id==d.ref);LB(r?txt.forWork+(inv?` (${txt.byInvoice} ${inv.n})`:''):txt.forWork,R);T(d.desc||txt.workDescription,R,y+36,28,600,INK,'right',R-L);y+=74;
  /* the parts below the rows are measured first, so the rows get what is left */
- const list=r?d.pays||[]:d.items||[],notes=d.notes?lines(d.notes,23,R-L):[],foot=d.foot?lines(d.foot,20,R-L):[],low=band&&info.length?62:0,end=H-84-low-foot.length*28-(foot.length?22:0),mine=sign||test&&!d.imp,sh=mine?150:0,cut=d.disc>0?84:0,TW=side?380:430,th=Math.max(cut+104,how.length?how.length*32+44:0),nh=notes.length?notes.length*33+36:0,pitch=Math.min(58,(end-sh-y-52-26-th-nh-20)/Math.max(1,list.length));
+ const list=r?d.pays||[]:d.items||[],mine=sign||test&&!d.imp,notes=d.notes?lines(d.notes,23,R-L-(mine?310:0)):[],foot=d.foot?lines(d.foot,20,R-L):[],low=band&&info.length?62:0,label=d.imp?txt.importedCopy:test?txt.testDocument:draft?txt.preview:'',lb=label?28:0,end=H-84-low-lb-foot.length*28-(foot.length?22:0),cut=d.disc>0?84:0,TW=side?380:430,th=Math.max(cut+104,how.length?how.length*32+44:0),nh=Math.max(notes.length?notes.length*33+36:0,mine?172:0),pitch=Math.min(58,(end-y-52-26-th-nh-20)/Math.max(1,list.length));
  const Q=L+(R-L)*.47,PR=L+(R-L)*.25,head=r?[[txt.paymentMethod,R-18,'right'],[txt.date,L+(R-L)*.56,'right'],[txt.amount,L+18,'left']]:[[txt.details,R-18,'right'],[txt.quantity,Q,'center'],[txt.price,PR,'left'],[txt.total,L+18,'left']];
  tint(L,y,R-L,46,8);head.forEach(([s,p,al])=>T(s,p,y+31,20,500,'#4a4f55',al));y+=50;
  list.forEach((p,i)=>{const b=y+pitch*.5+9;if(r){T(PM[p.m][1],R-18,b,25);T(p.date?dt(p.date):'',L+(R-L)*.56,b,25);T(nis(p.amt||0),L+18,b,25,500,INK,'left',300)}else{T(p.name||txt.details,R-18,b,25,400,INK,'right',R-Q-70);T(String(p.qty),Q,b,25,400,INK,'center');T(nis(p.price||0),PR,b,25,400,INK,'left',Q-PR-40);T(nis(r2(p.qty*p.price)),L+18,b,25,500,INK,'left',PR-L-36)}y+=pitch;rule(y-1)});
@@ -117,21 +117,26 @@ const draw=(cv,d)=>{
  y+=26;let v=y;if(d.disc>0){for(const [l,a] of [[txt.beforeDiscount,nis(r2((d.amt||0)+d.disc))],[txt.discount+(d.pct?` ${d.pct}%`:''),'\u2066-'+nis(d.disc)+'\u2069']]){T(l,L+TW-20,v+26,23,400,MUT);T(a,L+18,v+26,23,400,MUT,'left',180);v+=38}v+=8}
  tint(L,v,TW,76,10);T(r?txt.totalPaid:txt.totalDue,L+TW-18,v+46,23,500,'#4a4f55');T(nis(d.amt||0),L+18,v+50,35,600,col,'left',TW-180);
  if(how.length){T(txt.howToPay,R,y+24,20,400,MUT);how.forEach((s,i)=>T(s,R,y+60+i*32,23,400,INK,'right',R-L-TW-40))}
- y+=th;if(notes.length){y+=26;for(const l of notes){T(l,R,y+20,23,400,'#3b4046');y+=33}}
+ y+=th+26;notes.forEach((l,i)=>T(l,R,y+20+i*33,23,400,'#3b4046'));
  /* signature */
- if(mine){const sy=end-52;if(sign){const k=Math.min(230/sign.width,92/sign.height);x.drawImage(sign,L+130-sign.width*k/2,sy-8-sign.height*k,sign.width*k,sign.height*k)}else scribble(x,L+28,sy-84);x.fillStyle='#b9bec3';x.fillRect(L,sy,260,1.5);T(txt.signature,L+130,sy+28,19,400,MUT,'center')}
+ if(mine){const sy=y+104;if(sign){const k=Math.min(230/sign.width,92/sign.height);x.drawImage(sign,L+130-sign.width*k/2,sy-8-sign.height*k,sign.width*k,sign.height*k)}else scribble(x,L+28,sy-84);x.fillStyle='#b9bec3';x.fillRect(L,sy,260,1.5);T(txt.signature,L+130,sy+28,19,400,MUT,'center')}
  /* bottom of the page */
- rule(H-72-low-foot.length*28-(foot.length?14:0));foot.forEach((l,i)=>T(l,R,H-70-low-(foot.length-1-i)*28-8,20,400,'#4a4f55'));
+ rule(H-72-low-lb-foot.length*28-(foot.length?14:0));foot.forEach((l,i)=>T(l,R,H-70-low-lb-(foot.length-1-i)*28-8,20,400,'#4a4f55'));
  if(low){x.fillStyle=col;x.fillRect(0,H-low,W,low);const z=info.length>1?(R-L)/(info.length-1):0;info.forEach((s,i)=>T(s,R-i*z,H-low/2+7,21,400,'#fff',i==0?'right':i==info.length-1?'left':'center',420))}
- T(`${name} ${num}, ${txt.issuedOn}${dt(d.date)}${d.imp||!d.at?'':' '+d.at}, ${txt.pageOneOfOne}`,R,H-36-low,18,400,MUT);T(d.imp?txt.importedCopy:test?txt.testDocument:draft?txt.preview:'',L,H-36-low,18,400,MUT,'left');
+ T(`${name} ${num}, ${txt.issuedOn}${dt(d.date)}${d.imp||!d.at?'':' '+d.at}, ${txt.pageOneOfOne}`,R,H-36-low,18,400,MUT);if(lb)T(label,R,H-36-low-lb,18,400,MUT);
+ const by=txt.madeWith,bw=wide(by+' ',18,400);T('recibo',L,H-36-low,18,600,MUT,'left');T(by,L+wide('recibo ',18,600)+wide(by,18,400),H-36-low,18,400,MUT);appMark(x,L+wide('recibo ',18,600)+bw+4,H-53-low,22);
  return pitch>=40&&foot.length<=5;
 };
+/* A curve given as absolute M, L, C and Z commands */
+const ink=(x,d,fill)=>x.ink?x.ink(d,fill):fill?x.fill(new Path2D(d)):x.stroke(new Path2D(d));
+/* The app icon, small, beside the "made with" line */
+const appMark=(x,a,b,z)=>{const k=z/64;const R=(c,X,Y,w,h)=>{x.fillStyle=c;x.fillRect(a+X*k,b+Y*k,w*k,h*k)};x.fillStyle='#0b4654';x.beginPath();x.roundRect?x.roundRect(a,b,z,z,15*k):x.rect(a,b,z,z);x.fill();const P=(X,Y)=>`${+(a+X*k).toFixed(2)} ${+(b+Y*k).toFixed(2)}`;x.fillStyle='#fff';ink(x,`M${P(15,9)}L${P(49,9)}L${P(49,55)}L${P(43.3,50.5)}L${P(37.7,55)}L${P(32,50.5)}L${P(26.3,55)}L${P(20.7,50.5)}L${P(15,55)}Z`,true);R('#2f97a6',22,31,5,11);R('#2f97a6',29.5,25,5,17);R('#ff6a50',37,18,5,24)};
 /* An invented signature for test businesses that have not uploaded one. It is never drawn for a real business */
 const scribble=(x,a,b)=>{x.save();x.translate(a,b);x.strokeStyle='#1c3f8f';x.lineCap=x.lineJoin='round';x.lineWidth=3;
- x.stroke(new Path2D('M8 58C22 20 44-4 50 8C56 22 26 74 20 70C14 64 52 34 66 36C78 38 58 62 66 62C76 62 84 36 92 38C98 40 86 62 94 61C104 60 108 24 122 10C130 4 128 22 118 44C112 60 116 66 126 56C136 46 142 40 146 44C150 50 142 60 150 60C162 60 170 44 200 40'));
- x.lineWidth=2;x.stroke(new Path2D('M2 80C60 66 130 68 192 74C160 74 120 78 96 86'));x.restore()};
+ ink(x,'M8 58C22 20 44-4 50 8C56 22 26 74 20 70C14 64 52 34 66 36C78 38 58 62 66 62C76 62 84 36 92 38C98 40 86 62 94 61C104 60 108 24 122 10C130 4 128 22 118 44C112 60 116 66 126 56C136 46 142 40 146 44C150 50 142 60 150 60C162 60 170 44 200 40');
+ x.lineWidth=2;ink(x,'M2 80C60 66 130 68 192 74C160 74 120 78 96 86');x.restore()};
 /* One report page: a heading that states exactly what was asked, then a table */
-const repPage=(o,cols,rows,pg,n)=>{const cv=document.createElement('canvas'),W=1240,H=1754,R=1150,L=90,x=cv.getContext('2d'),m=S.me;cv.width=W;cv.height=H;x.fillStyle='#fff';x.fillRect(0,0,W,H);x.direction='rtl';
+const repPage=(cv,o,cols,rows,pg,n)=>{const W=1240,H=1754,R=1150,L=90,x=cv.getContext('2d'),m=S.me;cv.width=W;cv.height=H;x.fillStyle='#fff';x.fillRect(0,0,W,H);x.direction='rtl';
  const fit=(s,w)=>{s=String(s);if(x.measureText(s).width<=w)return s;while(s&&x.measureText(s+'\u2026').width>w)s=s.slice(0,-1);return s+'\u2026'},T=(s,px,y,sz,w=400,col='#222',al='right',mw=1000)=>{x.font=`${w} ${sz}px Heebo,Arial`;x.fillStyle=col;x.textAlign=al;x.fillText(fit(s,mw),px,y)};
  T(o.title,R,125,44,700,m.color,'right',640);T(o.sub,R,172,26,400,'#444','right',640);T(m.name,L,115,30,600,'#222','left',380);T(`${txt.exemptDealer} ${m.num}`,L,155,24,400,'#555','left',380);
  T(`${txt.total} ${nis(o.total)}`,R,235,34,600);T(`${o.count} ${txt.receipts}`,L,235,26,400,'#555','left');
@@ -334,7 +339,43 @@ const mailDlg=(d,msg)=>{const c=cl(d.c);dlg(`<div class="st"><h2>${msg||txt.emai
 const put=(name,data)=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
 /* Opens with the whole page in view; without this the library asks the reader to fill the width of the window */
 const newPdf=()=>{const p=new jspdf.jsPDF({unit:'mm',format:'a4'});p.setDisplayMode('fullpage');return p};
-const docPdf=async d=>{await docFonts();const im=d.imp?[]:[look(d).logo,look(d).sign].filter(Boolean);if((await Promise.all(im.map(getImg))).includes(null))throw Error('image missing');const c=document.createElement('canvas');draw(c,d);const p=newPdf();p.addImage(c.toDataURL('image/jpeg',.92),'JPEG',0,0,210,297);return p.output('blob')};
+/* Right-to-left order for one line, as in the Unicode rules: a PDF stores letters in the order they are seen */
+const visual=str=>{const run=(a,base)=>{const n=a.length,t=a.map(c=>Array.isArray(c)?'N':/[\u0590-\u05ff]/.test(c)?'R':/[0-9]/.test(c)?'E':/\p{L}/u.test(c)?'L':/[-+]/.test(c)?'S':/[,.:\/\u00a0]/.test(c)?'C':/[%#$\u20aa\u20ac\u00a3\u00b0]/.test(c)?'T':'N');
+ for(let i=1;i<n-1;i++)if((t[i]=='S'||t[i]=='C')&&t[i-1]=='E'&&t[i+1]=='E')t[i]='E';
+ for(let i=0;i<n;i++)if(t[i]=='T'){let j=i;while(t[j]=='T')j++;if(t[i-1]=='E'||t[j]=='E')t.fill('E',i,j);i=j}
+ let last=base;for(let i=0;i<n;i++){if('SCT'.includes(t[i]))t[i]='N';if(t[i]=='R'||t[i]=='L')last=t[i];else if(t[i]=='E'&&last=='L')t[i]='L'}
+ for(let i=0;i<n;i++)if(t[i]=='N'){let j=i;while(t[j]=='N')j++;const q=v=>v==null?base:v=='L'?'L':'R',l=q(t[i-1]),g=q(t[j]);t.fill(l==g?l:base,i,j);i=j}
+ const lv=t.map(v=>base=='R'?v=='R'?1:2:v=='L'?0:v=='R'?1:2),o=a.map((c,i)=>Array.isArray(c)?run(c,'L'):lv[i]%2?({'(':')',')':'(','[':']',']':'[','<':'>','>':'<'})[c]||c:c);
+ for(let k=2;k>0;k--)for(let i=0;i<n;i++)if(lv[i]>=k){let j=i;while(j<n&&lv[j]>=k)j++;const z=o.slice(i,j).reverse(),y=lv.slice(i,j).reverse();o.splice(i,j-i,...z);lv.splice(i,j-i,...y);i=j}
+ return o.join('')};
+ const all=[],st=[all];for(const c of str){if(c=='\u2066'){const a=[];st.at(-1).push(a);st.push(a)}else if(c=='\u2069'){if(st.length>1)st.pop()}else st.at(-1).push(c)}return run(all,'R')};
+/* Font files for the PDF, loaded on the first download */
+let faces=null;
+const pdfFonts=()=>faces||=Promise.all([400,500,600,700].map(async w=>{const a=await fetch(`fonts/heebo-${w}.ttf`);if(!a.ok)throw Error('Failed to fetch');let b='';for(const c of new Uint8Array(await a.arrayBuffer()))b+=String.fromCharCode(c);return[w,btoa(b)]})).catch(e=>{faces=null;throw e});
+/* The four Rtl and Visual options below stop the library from reordering a line that is already in order: without them it reverses digits */
+/* A pen with the canvas commands that the drawings use, writing real text and shapes into a PDF page */
+const pdfPen=p=>{const K=210/1240,own=['fillStyle','strokeStyle','lineWidth','globalAlpha','font','textAlign','ox','oy','rot'],stack=[];let path=[];
+ const rgba=c=>c[0]=='#'?[...(c.length==4?[...c.slice(1)].map(h=>h+h):c.slice(1).match(/../g)).map(h=>parseInt(h,16)),1]:c.match(/[\d.]+/g).map(Number);
+ const paint=(c,f)=>{const [a,b,g,o=1]=rgba(c),v=o*x.globalAlpha;p.saveGraphicsState();if(v<1)p.setGState(new p.GState({opacity:v,'stroke-opacity':v}));p.setFillColor(a,b,g);p.setDrawColor(a,b,g);p.setTextColor(a,b,g);p.setLineWidth(x.lineWidth*K);p.setLineCap('round');p.setLineJoin('round');f();p.restoreGraphicsState()};
+ const face=()=>{const [w,z]=x.font.split(' ');p.setFont('Heebo'+w,'normal');p.setFontSize(parseFloat(z)*K*72/25.4)};
+ const X=v=>(v+x.ox)*K,Y=v=>(v+x.oy)*K,shape=k=>{for(const [t,a,b,w,h,q] of path)t=='o'?p.circle(X(a),Y(b),w*K,k):q?p.roundedRect(X(a),Y(b),w*K,h*K,q*K,q*K,k):p.rect(X(a),Y(b),w*K,h*K,k)};
+ const x={fillStyle:'#000',strokeStyle:'#000',lineWidth:1,globalAlpha:1,font:'400 20px',textAlign:'right',ox:0,oy:0,rot:0,scale(){},
+  save(){stack.push(Object.fromEntries(own.map(k=>[k,x[k]])));p.saveGraphicsState()},restore(){Object.assign(x,stack.pop());p.restoreGraphicsState()},translate(a,b){x.ox+=a;x.oy+=b},rotate(a){x.rot=a},
+  beginPath(){path=[]},rect(a,b,w,h){path.push(['r',a,b,w,h])},roundRect(a,b,w,h,q){path.push(['r',a,b,w,h,q])},arc(a,b,q){path.push(['o',a,b,q])},fill(){paint(x.fillStyle,()=>shape('F'))},stroke(){paint(x.strokeStyle,()=>shape('S'))},clip(){shape(null);p.clip();p.discardPath()},
+  fillRect(a,b,w,h){paint(x.fillStyle,()=>p.rect(X(a),Y(b),w*K,h*K,'F'))},
+  measureText(s){face();return{width:p.getTextWidth(String(s).replace(/[\u2066\u2069]/g,''))/K}},
+  fillText(s,a,b,most=1e4){s=String(s);if(!s.trim())return;const v=visual(s);face();const m=p.getFont().metadata;for(const c of v)if(!m.characterToGlyph(c.codePointAt(0)))throw Error('no glyph');
+   let w=p.getTextWidth(v)/K;if(w>most){p.setFontSize(p.getFontSize()*most/w);w=most}const l=x.textAlign=='right'?-w:x.textAlign=='center'?-w/2:0,z=p.getFontSize();
+   paint(x.fillStyle,()=>{p.setFontSize(z);p.text(v,X(a+l*Math.cos(x.rot)),Y(b+l*Math.sin(x.rot)),{angle:-x.rot*180/Math.PI,isInputVisual:true,isOutputVisual:true,isInputRtl:true,isOutputRtl:true})})},
+  drawImage(i,a,b,w,h){const c=document.createElement('canvas');c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);p.addImage(c.toDataURL('image/png'),'PNG',X(a),Y(b),w*K,h*K,undefined,'FAST')},
+  ink(d,fill){const ops=d.match(/[MLCZ][^MLCZ]*/g);paint(fill?x.fillStyle:x.strokeStyle,()=>{for(const o of ops){const n=(o.slice(1).match(/-?[\d.]+/g)||[]).map((v,i)=>i%2?Y(+v):X(+v));if(o[0]=='M')p.moveTo(...n);else if(o[0]=='L')p.lineTo(...n);else if(o[0]=='C')for(let i=0;i<n.length;i+=6)p.curveTo(...n.slice(i,i+6));else p.close()}fill?p.fill():p.stroke()})}};
+ return x};
+/* Draws pages as real text. A letter that the font does not have, such as an emoji, turns the file into pictures instead of losing it */
+const drawPdf=async(f,title)=>{const fonts=await pdfFonts();for(const real of [true,false]){const p=newPdf();p.setProperties({title,creator:'recibo'});p.setLanguage('he');
+  try{if(real){for(const [w,b] of fonts){p.addFileToVFS(`heebo-${w}.ttf`,b);p.addFont(`heebo-${w}.ttf`,'Heebo'+w,'normal')}f(p,g=>g({getContext:()=>pdfPen(p)}))}
+   else f(p,g=>{const c=document.createElement('canvas');g(c);p.addImage(c.toDataURL('image/jpeg',.92),'JPEG',0,0,210,297)});return p.output('blob')}
+  catch(e){if(!real||e.message!='no glyph')throw e}}};
+const docPdf=async d=>{await docFonts();const im=d.imp?[]:[look(d).logo,look(d).sign].filter(Boolean);if((await Promise.all(im.map(getImg))).includes(null))throw Error('image missing');return drawPdf((p,on)=>on(cv=>draw(cv,d)),`${TN[d.t]} ${d.n}`)};
 const A={
  close(){$('#dlg').close()},new(i){guard(()=>fresh(()=>newDoc(i)))},newr(){fresh(()=>newDoc('','r'))},newd(){fresh(()=>newDoc('','d'))},startnew(){S.draft=null;remember();A.close();after()},save(_,b){saveThen(()=>{},b)},discard(){discard();render()},gsave(_,b){A.close();saveThen(after,b)},gdrop(){A.close();discard();render();after()},month(i){yr=+i.slice(0,4);fm=i.length>4?+i.slice(5):'y';ft='r';q='';location.hash='docs'},hist(i){A.close();location.hash='client-'+i},
  type(i){sync();S.draft.t=i;form()},addpay(){if(document.querySelectorAll('.pay').length>9)return toast(txt.maxRows);sync();S.draft.t=='r'?S.draft.pays.push({m:'bank',date:today(),amt:''}):S.draft.items.push({name:'',qty:1,price:''});form()},delpay(_,b){if(document.querySelectorAll('.pay').length<2)return toast(txt.minRows);b.closest('.pay').remove();sync()},
@@ -360,7 +401,7 @@ const A={
  rpdf(){if(!window.jspdf)return toast((txt.thePart+'PDF '+txt.didNotLoad));run(async()=>{await docFonts();const D=repData(),N=25,o={title:repTitle(),sub:repSub(),total:D.total,count:D.count},pages=[],add=(c,l)=>{for(let i=0;i<l.length;i+=N)pages.push([c,l.slice(i,i+N)])},R=1150,L=90;
   if(rep.by!='receipt')add([[rep.by=='month'&&rep.y=='all'?txt.year:txt.repBy[rep.by],R-16,'right',380],[txt.receipts,R-420,'right',120],[txt.share,R-570,'right',90],...(D.prev?[[rep.p=='x'?txt.yearBefore:String(rep.y-1),R-700,'right',160]]:[]),[txt.amount,L+16,'left',170]],D.g.map(g=>[g.n,g.c,Math.round(g.v/D.total*100)+'%',...(D.prev?[g.p?nis(g.p):'']:[]),nis(g.v)]));
   if(rep.by=='receipt'||rep.list)add([[txt.date,R-16,'right',150],[txt.receipt,R-180,'right',90],[txt.client,R-290,'right',230],[txt.description,R-535,'right',255],[txt.payment,R-805,'right',130],[txt.amount,L+16,'left',130]],[...D.docs].reverse().map(d=>[dt(d.date),d.n,who(d).name,d.desc,d.pays.length>1?txt.split:PM[d.pays[0].m][0],nis(d.amt)]));
-  const p=newPdf();pages.forEach(([c,l],i)=>{const v=repPage(o,c,l,i+1,pages.length);if(i)p.addPage();p.addImage(v.toDataURL('image/jpeg',.92),'JPEG',0,0,210,297)});put(repFile()+'.pdf',p.output('blob'))})},
+  put(repFile()+'.pdf',await drawPdf((p,on)=>pages.forEach(([c,l],i)=>{if(i)p.addPage();on(cv=>repPage(cv,o,c,l,i+1,pages.length))}),repTitle()))})},
  csv(){const f=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"',D=repData(),pd=(d,m,a)=>d.pays.find(p=>p.m==m&&p.amt==a)?.date||d.date;put(repFile()+'.csv',new Blob(['\ufeff'+[[txt.date,txt.receiptNumber,txt.client,txt.description,txt.paymentMethod,txt.paidOnCol,txt.amount],...D.rows.map(x=>[dt(x.d.date),x.d.n,who(x.d).name,x.d.desc,PM[x.m][1],dt(pd(x.d,x.m,x.amt)),x.amt]),['','','','','',txt.total,D.total]].map(r=>r.map(f).join(',')).join('\r\n')],{type:'text/csv'}))},
  repby(i){rep.by=i;render()},unrep(i){rep[i]='';render()},drill(i){if(rep.by=='month'){if(rep.y=='all')rep.y=+i;else{rep.y=+i.slice(0,4);rep.p='m-'+ +i.slice(5);rep.by='receipt'}}else if(rep.by=='client'){rep.c=i;rep.by='month'}else{rep.m=i;rep.by='client'}render();scrollTo(0,0)},
  tpl(i){set({tpl:i})},color(i){set({color:i})},nologo(i){set({[i]:''})},
