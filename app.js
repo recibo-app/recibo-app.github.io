@@ -195,12 +195,13 @@ addEventListener('hashchange',()=>{if(S.me.id){render();scrollTo(0,0)}});
 addEventListener('pagehide',flush);
 
 /* Sign-in */
-let G={step:'mail',mail:''};
+const START=RECIBO.emailCode?'mail':'pw'; // email codes stay off until the mail server is set up
+let G={step:START,mail:''};
 const gate=(err='')=>{$('#app').hidden=true;const g=$('#gate');g.hidden=false;const back=('<button type="button" class="txt" data-a="gback">'+txt.otherEmail+'</button>');
  g.innerHTML=`<form id="gf"><h1>recibo</h1>${{
  mail:`<label>${txt.email}<input id="mail" type="email" autocomplete="username" required value="${esc(G.mail)}"></label><button class="main">${txt.sendCode}</button><button type="button" data-a="gpw">${txt.signInWithPassword}</button>`,
  code:`<p>${txt.codeSentTo} <bdi>${esc(G.mail)}</bdi></p><label>${txt.code}<input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required></label><button class="main">${txt.signIn}</button>${back}`,
- pw:`<label>${txt.email}<input id="mail" type="email" autocomplete="username" required value="${esc(G.mail)}"></label><label>${txt.password}<input id="pw" type="password" autocomplete="current-password" required></label><button class="main">${txt.signIn}</button><button type="button" class="txt" data-a="gback">${txt.signInWithCode}</button>`,
+ pw:`<label>${txt.email}<input id="mail" type="email" autocomplete="username" required value="${esc(G.mail)}"></label><label>${txt.password}<input id="pw" type="password" autocomplete="current-password" required></label><button class="main">${txt.signIn}</button>${RECIBO.emailCode?`<button type="button" class="txt" data-a="gback">${txt.signInWithCode}</button>`:''}`,
  name:`<p>${txt.askBusinessName}</p><label>${txt.businessName}<input id="bname" required maxlength="120"></label><button class="main">${txt.continue}</button><button type="button" class="txt" data-a="logout">${txt.signOut}</button>`,
  wait:('<p class="mut">'+txt.loading+'</p>')}[G.step]}<div class="err" role="alert">${esc(err)}</div></form>`;g.querySelector('input:not([value]),input')?.focus()};
 A.gpw=()=>{G.mail=$('#mail').value.trim();G.step='pw';gate()};A.gback=()=>{G.step='mail';gate()};
@@ -216,13 +217,13 @@ const gateSubmit=async b=>{if(busy)return;busy=true;b.disabled=true;try{
  else if(G.step=='name'){await rpc('create_business',{p_name:$('#bname').value.trim()});await enter()}
 }catch(e){gate(gateErr(e))}finally{busy=false;b.disabled=false}};
 const enter=async()=>{const kind=await rpc('account_kind');
- if(!kind||RECIBO.beta&&kind!='test'){await sb.auth.signOut({scope:'local'});G.step='mail';gate(kind?txt.betaOnly:txt.notOnList);return}
+ if(!kind||RECIBO.beta&&kind!='test'){await sb.auth.signOut({scope:'local'});G.step=START;gate(kind?txt.betaOnly:txt.notOnList);return}
  const b=ok(await sb.from('businesses').select('*').maybeSingle());if(!b){G.step='name';gate();return}
  S.me=toMe(b);S.me.subj||=SUBJ;S.me.body||=BODY;await load();$('#beta').hidden=!S.me.test;$('#gate').hidden=true;$('#gate').innerHTML='';$('#app').hidden=false;yr=years()[0];render()};
 let uid=null;
 sb.auth.onAuthStateChange((ev,s)=>{const id=s?.user?.id||null;
- if(id&&id!=uid){uid=id;setTimeout(()=>{G.step='wait';gate();enter().catch(e=>{G.step='mail';uid=null;gate(say(e))})})}
- else if(!id&&(uid||ev=='INITIAL_SESSION')){uid=null;S={me:{},clients:[],docs:[],next:{r:1001,d:1001},draft:null};imgs.clear();$('#main').innerHTML='';if($('#dlg').open)$('#dlg').close();$('#dlg').innerHTML='';if($('#gate').hidden||G.step!='mail'){G={step:'mail',mail:G.mail};gate()}}});
+ if(id&&id!=uid){uid=id;setTimeout(()=>{G.step='wait';gate();enter().catch(e=>{G.step=START;uid=null;gate(say(e))})})}
+ else if(!id&&(uid||ev=='INITIAL_SESSION')){uid=null;S={me:{},clients:[],docs:[],next:{r:1001,d:1001},draft:null};imgs.clear();$('#main').innerHTML='';if($('#dlg').open)$('#dlg').close();$('#dlg').innerHTML='';if($('#gate').hidden||G.step!=START){G={step:START,mail:G.mail};gate()}}});
 document.fonts?.load('700 40px Heebo','\u05d0\u05d1').then(()=>document.fonts.load('400 30px Heebo','\u05d0\u05d1')).then(redraw).catch(()=>{});
 $('#nav').setAttribute('aria-label',txt.mainMenu);$('#beta').textContent=txt.betaBanner;$('#new').textContent=txt.newDocument;
 }
