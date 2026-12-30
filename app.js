@@ -60,48 +60,62 @@ const opt=(l,v)=>l.map(([a,b])=>`<option value="${esc(a)}"${a==v?' selected':''}
 
 /* The document itself: one drawing serves both the preview and the PDF */
 const draw=(cv,d)=>{
- /* The lower part is a stub, as on a paper receipt book: a perforated line, and below it the sum and how it was or will be paid */
- const W=1240,H=1754,CUT=1296,x=cv.getContext('2d'),m=d.biz||S.me,c=who(d),logo=d.imp?null:img(m.logo),sign=d.imp?null:img(m.sign),test=m.test,draft=!d.id&&!test,side=m.tpl=='side',band=m.tpl=='band',R=W-(side?170:96),L=96,r=d.t=='r',col=m.color;cv.width=W*2;cv.height=H*2;x.scale(2,2);
- x.fillStyle='#fff';x.fillRect(0,0,W,H);x.direction='rtl';x.textBaseline='alphabetic';
- const T=(s,px,py,sz,w=400,c='#222',al='right',mw=1000)=>{x.font=`${w} ${sz}px Heebo,Arial`;x.fillStyle=c;x.textAlign=al;x.fillText(s,px,py,mw)};
+ const W=1240,H=1754,x=cv.getContext('2d'),m=d.biz||S.me,c=who(d),logo=d.imp?null:img(m.logo),sign=d.imp?null:img(m.sign),test=m.test,draft=!d.id&&!test,r=d.t=='r',col=m.color,side=m.tpl=='side',band=m.tpl=='band',INK='#1f2328',MUT='#6b7076',BAR=350,L=side?76:104,R=side?W-BAR-64:W-104;
+ /* on screen the drawing matches the size shown, which keeps small text sharp */
+ const K=cv.isConnected&&cv.clientWidth?Math.min(2.5,cv.clientWidth*devicePixelRatio/W):2;cv.width=Math.round(W*K);cv.height=Math.round(H*K);x.scale(K,K);x.fillStyle='#fff';x.fillRect(0,0,W,H);x.direction='rtl';x.textBaseline='alphabetic';
+ const T=(s,px,py,sz,w=400,c=INK,al='right',mw=1000)=>{x.font=`${w} ${sz}px Heebo,Arial`;x.fillStyle=c;x.textAlign=al;x.fillText(s,px,py,mw)};
  const wide=(s,sz,w)=>{x.font=`${w} ${sz}px Heebo,Arial`;return x.measureText(s).width};
  const lines=(s,sz,max)=>{x.font=`400 ${sz}px Heebo,Arial`;const o=[];for(const p of String(s||'').split('\n')){let l='';for(const w of p.split(' ')){if(l&&x.measureText(l+w).width>max){o.push(l);l=''}l+=w+' '}o.push(l)}return o};
- const rule=(y,h=2,c='#e2dedb')=>{x.fillStyle=c;x.fillRect(L,y,R-L,h)};
- /* sender */
- if(band){x.fillStyle=col;x.fillRect(0,0,W,268)}if(side){x.fillStyle=col;x.fillRect(W-74,0,74,H)}if(m.tpl=='clean'){x.fillStyle=col;x.fillRect(0,0,W,14)}
- const hc=band?'#fff':'#222',hs=band?'rgba(255,255,255,.86)':'#666';
- T(m.name,R,132,60,700,hc,'right',620);T(`${txt.exemptDealer} ${m.num}`,R,184,28,400,hs,'right',620);
- const info=[m.addr,m.phone,m.mail].filter(Boolean);
- if(logo){const k=Math.min(250/logo.width,140/logo.height),lw=logo.width*k,lh=logo.height*k;if(band){x.fillStyle='#fff';x.fillRect(L-14,64-14,lw+28,lh+28)}x.drawImage(logo,L,64,lw,lh);T(info.join('   '),R,230,24,400,hs,'right',700)}
- else info.forEach((s,i)=>T(s,L,112+i*40,26,400,hs,'left',420));
+ const rule=(y,h=1.5,c='#e1e4e7')=>{x.fillStyle=c;x.fillRect(L,y,R-L,h)};
+ const box=(a,b,w,h,k,f)=>{x.fillStyle=f;x.beginPath();x.roundRect?x.roundRect(a,b,w,h,k):x.rect(a,b,w,h);x.fill()};
+ const tint=(a,b,w,h,k)=>{x.save();x.globalAlpha=.08;box(a,b,w,h,k,col);x.restore()};
+ /* the logo keeps its shape; right is the edge it leans on */
+ const mark=(right,top,mw,mh,pad)=>{const k=Math.min(mw/logo.width,mh/logo.height),w=logo.width*k,h=logo.height*k;if(pad)box(right-w-2*pad,top,w+2*pad,h+2*pad,10,'#fff');x.drawImage(logo,right-w-pad,top+pad,w,h);return[w+2*pad,h+2*pad]};
+ const wm=d.st=='cancel'?txt.cancelled:d.imp?txt.copy:test?txt.testMark:draft?txt.previewMark:'';x.save();x.translate((L+R)/2,1180);x.rotate(-.16);T(wm,0,0,140,700,d.st=='cancel'?'rgba(179,38,30,.14)':'rgba(0,0,0,.04)','center');x.restore();
+ const name=TN[d.t],num=String(d.n||''),dealer=`${txt.exemptDealer} ${m.num}`,info=[m.addr,m.phone,m.mail].filter(Boolean),how=r?[]:String(m.bank||'').split(' | ').filter(Boolean).flatMap(s=>s.split(', ')).slice(0,6);
+ let y;
+ /* sender, in one of three layouts */
+ if(side){const E=W-52,mw=BAR-92;tint(W-BAR,0,BAR,H,0);x.fillStyle=col;x.fillRect(W-14,0,14,H);let v=84;
+  if(logo)v+=mark(E,v,mw,170,0)[1]+30;
+  for(const l of lines(m.name,38,mw*.94)){v+=40;T(l.trim(),E,v,38,700,col,'right',mw);v+=6}
+  v+=34;T(dealer,E,v,22,400,'#4a4f55','right',mw);v+=30;x.save();x.globalAlpha=.3;x.fillStyle=col;x.fillRect(E-mw,v,mw,1.5);x.restore();v+=16;
+  for(const s of info)for(const l of lines(s,22,mw)){v+=34;T(l.trim(),E,v,22,400,INK,'right',mw)}
+  y=142}
+ else if(band){x.fillStyle=col;x.fillRect(0,0,W,216);let a=R;if(logo){const h=logo.height*Math.min(220/logo.width,112/logo.height)+28;a=R-mark(R,(216-h)/2,220,112,14)[0]-28}
+  T(m.name,a,108,44,700,'#fff','right',a-L-(logo?20:380));T(dealer,a,150,22,400,'rgba(255,255,255,.86)','right',400);if(!logo)info.forEach((s,i)=>T(s,L,108+(i-(info.length-1)/2)*34+8,22,400,'#fff','left',360));else{T(info.join('  |  '),a,182,20,400,'rgba(255,255,255,.86)','right',a-L)}
+  y=322}
+ else{x.fillStyle=col;x.fillRect(R-84,0,84,12);if(logo){mark(R,70,280,130,0);T(m.name,L,96,28,600,INK,'left',560);[dealer,...info].forEach((s,i)=>T(s,L,130+i*31,21,400,MUT,'left',520))}else{T(m.name,R,118,44,700,INK,'right',600);T(dealer,R,158,22,400,MUT,'right',500);info.forEach((s,i)=>T(s,L,100+i*32,22,400,MUT,'left',420))}
+  rule(244);y=336}
  /* what it is */
- let y=band?388:350;const name=TN[d.t],nw=wide(name+' ',76,700);T(name,R,y,76,700,'#222');T(String(d.n||''),R-nw,y,76,700,col,'right',420);
- if(d.st=='cancel')T(`${txt.cancelled} ${d.cat?dt(d.cat):''}`,L,y,36,700,'#b3261e','left',300);else T(d.imp?txt.copy:txt.original,L,y,26,400,'#666','left',200);
+ const nw=wide(name+' ',54,700);T(name,R,y,54,700);T(num,R-nw,y,54,400,col,'right',360);
+ const tag=d.st=='cancel'?`${txt.cancelled} ${d.cat?dt(d.cat):''}`.trim():d.imp?txt.copy:txt.original,tc=d.st=='cancel'?'#b3261e':MUT,tw=wide(tag,21,500);x.strokeStyle=tc;x.lineWidth=1.5;x.beginPath();x.roundRect?x.roundRect(L,y-34,tw+36,40,20):x.rect(L,y-34,tw+36,40);x.stroke();T(tag,L+18,y-7,21,500,tc,'left');
  /* who and when */
- y+=78;T(txt.to,R,y,25,400,'#777');T(c.name||txt.clientName,R,y+46,38,600,'#222','right',560);if(c.phone)T(c.phone,R,y+86,26,400,'#666');
- const mid=r?L+170:L+440;T(txt.date,mid,y,25,400,'#777','right');T(dt(d.date),mid,y+46,32,500,'#222','right');if(!r){T(txt.payBy,L,y,25,400,'#777','left');T(dt(d.due||d.date),L,y+46,32,500,'#222','left')}
+ y+=74;const C2=r?L+150:L+(R-L)*.42,LB=(s,px,al='right')=>T(s,px,y,20,400,MUT,al);
+ LB(txt.to,R);T(c.name||txt.clientName,R,y+36,28,600,INK,'right',r?R-L-190:R-C2-30);if(c.phone)T(c.phone,R,y+68,22,400,MUT);
+ LB(txt.date,C2);T(dt(d.date),C2,y+36,25,500);if(!r){LB(txt.payBy,L,'left');T(dt(d.due||d.date),L,y+36,25,500,INK,'left')}
  /* what for */
- y+=150;const inv=d.ref&&S.docs.find(x=>x.id==d.ref);T(r?txt.forWork+(inv?` (${txt.byInvoice} ${inv.n})`:''):txt.forWork,R,y,25,400,'#777');T(d.desc||txt.workDescription,R,y+48,40,600,'#222','right',R-L);y+=92;
- const list=r?d.pays||[]:d.items||[],notes=d.notes?lines(d.notes,28,R-L):[],extra=(d.disc>0?100:0)+(notes.length?notes.length*38+26:0),pitch=Math.min(62,(CUT-34-y-44-extra)/Math.max(1,list.length));
- const head=r?[[txt.paymentMethod,R,'right'],[txt.date,R-430,'right'],[txt.amount,L,'left']]:[[txt.details,R,'right'],[txt.quantity,L+520,'center'],[txt.price,L+280,'left'],[txt.total,L,'left']];
- head.forEach(([s,p,al])=>T(s,p,y+20,25,400,'#777',al));rule(y+36,4,col);y+=40;
- list.forEach((p,i)=>{const b=y+pitch*.66;if(r){T(PM[p.m][1],R,b,31);T(p.date?dt(p.date):'',R-430,b,31);T(nis(p.amt||0),L,b,33,500,'#222','left',300)}else{T(p.name||txt.details,R,b,31,400,'#222','right',R-L-600);T(String(p.qty),L+520,b,31,400,'#222','center');T(nis(p.price||0),L+280,b,31,400,'#222','left',190);T(nis(r2(p.qty*p.price)),L,b,33,500,'#222','left',250)}y+=pitch;if(i<list.length-1)rule(y-1,1)});
- rule(y);if(d.disc>0){for(const [l,v] of [[txt.beforeDiscount,nis(r2((d.amt||0)+d.disc))],[txt.discount+(d.pct?` ${d.pct}%`:''),'\u2066-'+nis(d.disc)+'\u2069']]){y+=46;T(l,R,y,28,400,'#555');T(v,L,y,28,400,'#555','left',300)}y+=8}
- if(notes.length){y+=26;for(const l of notes){y+=38;T(l,R,y,28,400,'#222')}}
- x.save();x.translate((L+R)/2,Math.min(CUT-150,y+150));x.rotate(-.16);T(d.st=='cancel'?txt.cancelled:d.imp?txt.copy:test?txt.testMark:draft?txt.previewMark:'',0,0,150,700,d.st=='cancel'?'rgba(179,38,30,.16)':'rgba(0,0,0,.05)','center');x.restore();
- /* stub */
- const E=side?W-74:W;x.save();x.globalAlpha=.09;x.fillStyle=col;x.fillRect(0,CUT,E,H-CUT);x.restore();
- x.save();x.strokeStyle=col;x.lineWidth=3;x.setLineDash([3,13]);x.lineCap='round';x.beginPath();x.moveTo(44,CUT);x.lineTo(E-44,CUT);x.stroke();x.restore();
- for(const px of [0,E]){x.fillStyle='#fff';x.beginPath();x.arc(px,CUT,24,0,7);x.fill();if(side&&px==E){x.fillStyle=col;x.fillRect(E,CUT-26,74,52)}}
- T(r?txt.totalPaid:txt.totalDue,R,CUT+76,30,500,'#444');T(nis(d.amt||0),R,CUT+194,118,700,col,'right',540);
- if(sign){const k=Math.min(250/sign.width,96/sign.height);x.drawImage(sign,R-sign.width*k,CUT+230,sign.width*k,sign.height*k)}
- const X=L+430,how=r?[]:String(m.bank||'').split(' | ').filter(Boolean).flatMap(s=>s.split(', '));
- if(how.length){T(txt.howToPay,X,CUT+76,30,500,'#444');how.slice(0,6).forEach((s,i)=>T(s,X,CUT+126+i*40,28,400,'#222','right',430))}
- if(r){T(`${name} ${d.n||''}`,X,CUT+76,30,500,'#444');[c.name||txt.clientName,dt(d.date)].forEach((s,i)=>T(s,X,CUT+126+i*40,28,400,'#222','right',430))}
- const f=d.foot?lines(d.foot,23,R-L):[];f.forEach((l,i)=>T(l,R,H-74-(f.length-i)*31+4,23,400,'#555'));
- T(`${name} ${d.n||''}, ${txt.issuedOn}${dt(d.date)}${d.imp?'':' '+(d.at||'')}, ${txt.pageOneOfOne}`,R,H-36,20,400,'#666');T(d.imp?txt.importedCopy:test?txt.testDocument:draft?txt.preview:'',L,H-36,20,400,'#666','left');
- return pitch>=40&&f.length<=(sign?1:3)&&(f.length<3||how.length<5);
+ y+=c.phone?124:96;const inv=d.ref&&S.docs.find(x=>x.id==d.ref);LB(r?txt.forWork+(inv?` (${txt.byInvoice} ${inv.n})`:''):txt.forWork,R);T(d.desc||txt.workDescription,R,y+36,28,600,INK,'right',R-L);y+=74;
+ /* the parts below the rows are measured first, so the rows get what is left */
+ const list=r?d.pays||[]:d.items||[],notes=d.notes?lines(d.notes,23,R-L):[],foot=d.foot?lines(d.foot,20,R-L):[],end=H-84-foot.length*28-(foot.length?22:0),mine=sign||test&&!d.imp,sh=mine?150:0,cut=d.disc>0?84:0,TW=side?380:430,th=Math.max(cut+104,how.length?how.length*32+44:0),nh=notes.length?notes.length*33+36:0,pitch=Math.min(58,(end-sh-y-52-26-th-nh-20)/Math.max(1,list.length));
+ const Q=L+(R-L)*.47,PR=L+(R-L)*.25,head=r?[[txt.paymentMethod,R-18,'right'],[txt.date,L+(R-L)*.56,'right'],[txt.amount,L+18,'left']]:[[txt.details,R-18,'right'],[txt.quantity,Q,'center'],[txt.price,PR,'left'],[txt.total,L+18,'left']];
+ tint(L,y,R-L,46,8);head.forEach(([s,p,al])=>T(s,p,y+31,20,500,'#4a4f55',al));y+=50;
+ list.forEach((p,i)=>{const b=y+pitch*.5+9;if(r){T(PM[p.m][1],R-18,b,25);T(p.date?dt(p.date):'',L+(R-L)*.56,b,25);T(nis(p.amt||0),L+18,b,25,500,INK,'left',300)}else{T(p.name||txt.details,R-18,b,25,400,INK,'right',R-Q-70);T(String(p.qty),Q,b,25,400,INK,'center');T(nis(p.price||0),PR,b,25,400,INK,'left',Q-PR-40);T(nis(r2(p.qty*p.price)),L+18,b,25,500,INK,'left',PR-L-36)}y+=pitch;rule(y-1)});
+ /* the sum, and for an invoice how to pay it */
+ y+=26;let v=y;if(d.disc>0){for(const [l,a] of [[txt.beforeDiscount,nis(r2((d.amt||0)+d.disc))],[txt.discount+(d.pct?` ${d.pct}%`:''),'\u2066-'+nis(d.disc)+'\u2069']]){T(l,L+TW-20,v+26,23,400,MUT);T(a,L+18,v+26,23,400,MUT,'left',180);v+=38}v+=8}
+ box(L,v,TW,84,12,col);T(r?txt.totalPaid:txt.totalDue,L+TW-22,v+51,23,500,'#fff');T(nis(d.amt||0),L+22,v+56,40,700,'#fff','left',TW-180);
+ if(how.length){T(txt.howToPay,R,y+24,20,400,MUT);how.forEach((s,i)=>T(s,R,y+60+i*32,23,400,INK,'right',R-L-TW-40))}
+ y+=th;if(notes.length){y+=26;for(const l of notes){T(l,R,y+20,23,400,'#3b4046');y+=33}}
+ /* signature */
+ if(mine){const sy=end-52;if(sign){const k=Math.min(230/sign.width,92/sign.height);x.drawImage(sign,L+130-sign.width*k/2,sy-8-sign.height*k,sign.width*k,sign.height*k)}else scribble(x,L+28,sy-84);x.fillStyle='#b9bec3';x.fillRect(L,sy,260,1.5);T(txt.signature,L+130,sy+28,19,400,MUT,'center')}
+ /* bottom of the page */
+ rule(H-72-foot.length*28-(foot.length?14:0));foot.forEach((l,i)=>T(l,R,H-70-(foot.length-1-i)*28-8,20,400,'#4a4f55'));
+ T(`${name} ${num}, ${txt.issuedOn}${dt(d.date)}${d.imp||!d.at?'':' '+d.at}, ${txt.pageOneOfOne}`,R,H-36,18,400,MUT);T(d.imp?txt.importedCopy:test?txt.testDocument:draft?txt.preview:'',L,H-36,18,400,MUT,'left');
+ return pitch>=40&&foot.length<=5;
 };
+/* An invented signature for test businesses that have not uploaded one. It is never drawn for a real business */
+const scribble=(x,a,b)=>{x.save();x.translate(a,b);x.strokeStyle='#1c3f8f';x.lineCap=x.lineJoin='round';x.lineWidth=3;
+ x.stroke(new Path2D('M8 58C22 20 44-4 50 8C56 22 26 74 20 70C14 64 52 34 66 36C78 38 58 62 66 62C76 62 84 36 92 38C98 40 86 62 94 61C104 60 108 24 122 10C130 4 128 22 118 44C112 60 116 66 126 56C136 46 142 40 146 44C150 50 142 60 150 60C162 60 170 44 200 40'));
+ x.lineWidth=2;x.stroke(new Path2D('M2 80C60 66 130 68 192 74C160 74 120 78 96 86'));x.restore()};
 /* One report page: a heading that states exactly what was asked, then a table */
 const repPage=(o,cols,rows,pg,n)=>{const cv=document.createElement('canvas'),W=1240,H=1754,R=1150,L=90,x=cv.getContext('2d'),m=S.me;cv.width=W;cv.height=H;x.fillStyle='#fff';x.fillRect(0,0,W,H);x.direction='rtl';
  const fit=(s,w)=>{s=String(s);if(x.measureText(s).width<=w)return s;while(s&&x.measureText(s+'\u2026').width>w)s=s.slice(0,-1);return s+'\u2026'},T=(s,px,y,sz,w=400,col='#222',al='right',mw=1000)=>{x.font=`${w} ${sz}px Heebo,Arial`;x.fillStyle=col;x.textAlign=al;x.fillText(fit(s,mw),px,y)};
@@ -249,7 +263,7 @@ const form=()=>{const top=$('#nf')?$('#dlg').scrollTop:0,d=S.draft,r=d.t=='r',re
  ${r?`<div><div class="mut" style="margin-bottom:4px">${txt.whatWasPaid}</div>${d.pays.map(payRow).join('')}<div class="row sp" style="margin-top:8px"><button type="button" class="txt" data-a="addpay">${txt.addPayment}</button><span class="tot">${txt.total} <b id="tot">${nis(sum(d.pays.map(p=>({amt:+p.amt||0}))))}</b></span></div>${ref?`<p class="mut" id="binfo">${bInfo(d)}</p>`:''}</div>`:`<div>${d.items.map(itRow).join('')}<div class="row sp" style="margin-top:8px"><button type="button" class="txt" data-a="addpay">${txt.addRow}</button><span class="tot">${txt.total} <b id="tot">${nis(r2(d.items.reduce((a,p)=>a+r2(p.qty*p.price),0)-(d.disc||0)))}</b></span></div></div><label>${txt.payBy}<input id="n-due" type="date" required value="${esc(d.due)}"></label>`}
  ${d.dv!==''||d.dopen?`<div><div class="row"><label style="flex:1">${txt.discount}<input id="n-dv" type="number" inputmode="decimal" min="0" step="any" value="${esc(d.dv)}"></label><label style="width:84px">&nbsp;<select id="n-du" aria-label="${txt.discountUnit}">${opt([['n','\u20aa'],['p','%']],d.du)}</select></label><button type="button" class="ic" style="align-self:end" data-a="undisc" aria-label="${txt.removeDiscount}">${ic('x')}</button></div><p class="mut" id="dinfo">${dInfo(d)}</p></div>`:`<div><button type="button" class="txt" data-a="disc">${txt.addDiscount}</button></div>`}
  <label>${txt.notes}<textarea id="n-notes" rows="2">${esc(d.notes)}</textarea></label><label>${txt.footer}<textarea id="n-foot" rows="2">${esc(d.foot)}</textarea></label>
- ${S.me.test?`<p class="mut">${txt.testNoMail}</p>`:`<label class="chk"><input type="checkbox" id="n-send"${(d.send??S.me.auto)?' checked':''}>${txt.emailToClient}</label>`}<div class="row wr"><button class="main">${r?txt.issueReceipt:txt.issueInvoice}</button><button type="button" data-a="big">${txt.fullSize}</button><button type="button" data-a="keep">${txt.saveDraft}</button></div></div><canvas id="newcv" data-a="big" style="cursor:zoom-in" role="img" aria-label="${txt.documentPreview}"></canvas></div></form>`);$('#dlg').className='form-doc';$('#dlg').scrollTop=top;checkClient()};
+ ${S.me.test?`<p class="mut">${txt.testNoMail}</p>`:`<label class="chk"><input type="checkbox" id="n-send"${(d.send??S.me.auto)?' checked':''}>${txt.emailToClient}</label>`}<div class="row wr"><button class="main">${r?txt.issueReceipt:txt.issueInvoice}</button><button type="button" data-a="big">${txt.fullSize}</button><button type="button" data-a="keep">${txt.saveDraft}</button></div></div><canvas id="newcv" data-a="big" style="cursor:zoom-in" role="img" aria-label="${txt.documentPreview}"></canvas></div></form>`);$('#dlg').className='form-doc';redraw();$('#dlg').scrollTop=top;checkClient()};
 document.addEventListener('keydown',e=>{if(e.key=='Enter'&&e.target.matches?.('.t[tabindex]')){e.preventDefault();e.target.click()}});
 document.addEventListener('toggle',e=>{if(e.target.id=='r-more')rep.open=e.target.open},true);
 /* Client picker: type to search, arrows and Enter to choose */
@@ -300,7 +314,7 @@ const payLine=x=>{const p={...x};if(p.bank!='other')delete p.other;
  if((p.bank||p.branch||p.account)&&!(p.bank&&p.branch&&p.account&&(p.bank!='other'||p.other)))throw toast(txt.bankIncomplete),QUIET;
  const b=txt.banks.find(([c])=>c==p.bank);
  return{p,line:[p.bank&&`${txt.bankName} ${p.bank=='other'?p.other:`${b[1]} (${b[0]})`}, ${txt.branch} ${p.branch}, ${txt.account} ${p.account}`,p.bit&&`${txt.bit} ${p.bit}`,p.paybox&&`${txt.paybox} ${p.paybox}`].filter(Boolean).join(' | ')}};
-const bigDlg=h=>{dlg(h);$('#dlg').className='big-doc'};
+const bigDlg=h=>{dlg(h);$('#dlg').className='big-doc';redraw()};
 const newDoc=(c,t)=>{if(!S.clients.length){A.client();toast(txt.addClientFirst);return}if(c||!S.draft||S.draft.ref||S.draft.did)S.draft={...blank(),...(c?{c}:{})};if(t)S.draft.t=t;form()};
 const mailDlg=(d,msg)=>{const c=cl(d.c);dlg(`<div class="st"><h2>${msg||txt.emailWillLook}</h2><p class="mut">${S.me.test?txt.testNoMail+' ':''}${txt.emailNotConnected}PDF ${txt.andSendIt}</p><div><b>${txt.emailTo}</b> <bdi>${esc(d.id?c.mail||txt.noClientEmail:'client@example.com')}</bdi></div><div><b>${txt.emailSubjectLabel}</b> ${esc(fill(S.me.subj||SUBJ,d))}</div><div class="mail">${esc(fill(S.me.body||BODY,d))}</div><div class="row">${d.id?`<button class="main" data-a="pdf" data-i="${d.id}">${txt.download} PDF</button>`:''}<button data-a="close">${txt.close}</button></div></div>`,1)};
 const put=(name,data)=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
@@ -317,7 +331,7 @@ const A={
  gaps(){const span=([a,b])=>a==b?`<bdi>${a}</bdi>`:`<bdi>${a}</bdi> ${txt.until} <bdi>${b}</bdi>`;
   dlg(`<div class="st"><h2>${txt.gapsTitle}</h2>${[['r',txt.receipts],['d',txt.invoices]].map(([t,name])=>{const g=gaps(t);return`<section class="gap"><h2>${name}</h2>${g.l.length?`<p>${span([g.l[0],g.l.at(-1)])}, ${txt.gapsTotal} ${g.l.length}</p><p class="${g.n?'x':''}">${g.n?`${g.n==1?txt.gapsOne:`${txt.gapsMissing} ${g.n} ${txt.gapsNumbers}`}: ${g.o.slice(0,30).map(span).join(', ')}${g.o.length>30?'\u2026':''}`:txt.gapsNone}</p>${g.x.length?`<p class="mut">${txt.gapsCancelled} ${g.x.map(n=>`<bdi>${n}</bdi>`).join(', ')}</p>`:''}${g.n&&S.docs.some(d=>d.t==t&&d.imp)?`<p class="mut">${txt.gapsImported}</p>`:''}`:none(txt.noDocuments)}</section>`}).join('')}<div class="row"><button class="main" data-a="close">${txt.close}</button></div></div>`,1)},
  cmenu(i){const b=(a,l)=>`<button data-a="${a}" data-i="${i}">${l}</button>`;dlg(`<h2>${esc(cl(i).name)}</h2><div class="menu">${b('new',txt.newDocument)}${b('hist',txt.allDocuments)}${b('client',txt.editDetails)}</div>`,1)},
- zoom(_,b){b.classList.toggle('in')},full(){bigDlg(`<div class="st"><div class="row sp"><h2>${txt.preview}</h2><button class="ic" data-a="close" aria-label="${txt.close}">${ic('x')}</button></div><div class="zoom" data-a="zoom"><canvas id="fullcv" role="img" aria-label="${txt.templatePreview}"></canvas></div></div>`)},
+ zoom(_,b){b.classList.toggle('in');redraw()},full(){bigDlg(`<div class="st"><div class="row sp"><h2>${txt.preview}</h2><button class="ic" data-a="close" aria-label="${txt.close}">${ic('x')}</button></div><div class="zoom" data-a="zoom"><canvas id="fullcv" role="img" aria-label="${txt.templatePreview}"></canvas></div></div>`)},
  view(i){const d=S.docs.find(d=>d.id==i);bigDlg(`<div class="st"><div class="row sp"><h2>${TN[d.t]} ${d.n}</h2><button class="ic" data-a="close" aria-label="${txt.close}">${ic('x')}</button></div><div class="zoom" data-a="zoom"><canvas id="viewcv" data-id="${d.id}" role="img" aria-label="${TN[d.t]} ${d.n}, ${esc(cl(d.c).name)}, ${nis(d.amt)}"></canvas></div>${d.t=='d'&&got(d.id).length?`<p class="mut">${txt.receipts}: ${got(d.id).map(x=>`<span class="go" data-a="view" data-i="${x.id}">${x.n} (${nis(x.amt)})</span>`).join(', ')}${d.st=='open'?`. ${txt.balance} ${nis(bal(d))}`:''}</p>`:''}<div class="bar row"><button class="main" data-a="pdf" data-i="${d.id}">${txt.download} PDF</button>${d.imp?'':`<button data-a="mail" data-i="${d.id}">${txt.sendEmail}</button>`}</div></div>`)},
  pdf(i,b){run(async()=>{const d=S.docs.find(d=>d.id==i);put(`${d.t=='r'?'receipt':'invoice'}-${d.n}.pdf`,await docPdf(d))},b)},
  mail(i){mailDlg(i?S.docs.find(d=>d.id==i):sample())},
