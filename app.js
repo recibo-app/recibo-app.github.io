@@ -23,14 +23,14 @@ const SUBJ=txt.mailSubjectDefault,BODY=txt.mailBodyDefault;
 const toMe=b=>({...Object.fromEntries(Object.entries(ME).map(([k,c])=>[k,b[c]??''])),bank:b.bank_details??'',pf:b.payment_fields||{},test:b.is_test,live:b.live,id:b.id});
 const ST={issued:'ok',open:'open',paid:'paid',cancelled:'cancel'};
 const byLine=(a,b)=>a.line-b.line;
-const toDoc=d=>({id:d.id,t:d.type=='receipt'?'r':'d',n:d.number,date:d.issue_date,c:d.client_id,desc:d.description,amt:+d.total,disc:+d.discount||0,pct:+d.discount_percent||0,st:ST[d.status],due:d.due_date,notes:d.notes,foot:d.footer,imp:d.imported,cat:d.cancelled_at?.slice(0,10),why:d.cancel_reason,url:d.external_url,ref:d.source_invoice_id,
+const toDoc=d=>({id:d.id,t:d.type=='receipt'?'r':'d',n:d.number,date:d.issue_date,c:d.client_id,desc:d.description,amt:+d.total,disc:+d.discount||0,pct:+d.discount_percent||0,st:ST[d.status],due:d.due_date,notes:d.notes,foot:d.footer,imp:d.imported,copied:!![d.document_originals].flat()[0],cat:d.cancelled_at?.slice(0,10),why:d.cancel_reason,url:d.external_url,ref:d.source_invoice_id,
  at:new Date(d.issued_at).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jerusalem'}),biz:d.imported?null:toMe(d.business_snapshot),cs:{name:d.client_snapshot.name,phone:d.client_snapshot.phone||''},
  pays:d.document_payments.sort(byLine).map(p=>({m:p.method,date:p.paid_on,amt:+p.amount})),items:d.document_items.sort(byLine).map(p=>({name:p.name,qty:+p.quantity,price:+p.unit_price}))});
 const toClient=c=>({id:c.id,name:c.name,mail:c.email,phone:c.phone,ok:!!c.consent_at});
 const ok=({data,error})=>{if(error)throw error;return data};
 const rpc=async(f,a)=>ok(await sb.rpc(f,a));
 const all=async q=>{const o=[];for(let i=0;;i+=1000){const p=ok(await q().range(i,i+999));o.push(...p);if(p.length<1000)return o}};
-const load=async()=>{const [c,d,n,w]=await Promise.all([all(()=>sb.from('clients').select('*').eq('archived',false).order('id')),all(()=>sb.from('documents').select('*,document_payments(*),document_items(*)').order('id')),rpc('next_numbers',{p_business:S.me.id}),all(()=>sb.from('drafts').select('*').order('updated_at',{ascending:false}).order('id'))]);S.drafts=w;
+const load=async()=>{const [c,d,n,w]=await Promise.all([all(()=>sb.from('clients').select('*').eq('archived',false).order('id')),all(()=>sb.from('documents').select('*,document_payments(*),document_items(*),document_originals(at)').order('id')),rpc('next_numbers',{p_business:S.me.id}),all(()=>sb.from('drafts').select('*').order('updated_at',{ascending:false}).order('id'))]);S.drafts=w;
  S.clients=c.map(toClient).sort((a,b)=>a.name.localeCompare(b.name,'he'));S.docs=d.map(toDoc);S.next={r:n.receipt,d:n.invoice}};
 const say=e=>{const m=String(e?.message||e);for(const [k,v] of [['Failed to fetch',txt.errOffline],['Load failed',txt.errOffline],['not live',txt.errNotLive],['bad discount',txt.errDiscount],['image missing',txt.errImage],['numbering is locked',txt.errNumberLocked],['business details',txt.errDetails],['payment details',txt.errPayDetails],['number is used',txt.errNumberUsed],['cancel the receipt first',txt.errCancelReceiptFirst],['invoice is not open',txt.errInvoiceClosed],['recent sign-in',txt.errSignInAgain],['JWT',txt.errSessionExpired],['not allowed',txt.errNotAllowed]])if(m.includes(k))return v;console.error(e);return txt.errGeneric};
 let busy=false;
@@ -100,7 +100,7 @@ const draw=(cv,d)=>{
   rule(236);y=328}
  /* what it is */
  const nw=wide(name+' ',50,700);T(name,R,y,50,700,band?'#fff':INK);T(num,R-nw,y,50,400,band?'#fff':col,'right',360);
- const tag=d.st=='cancel'?`${txt.cancelled} ${d.cat?dt(d.cat):''}`.trim():d.imp?txt.copy:txt.original,tc=band?'#fff':d.st=='cancel'?'#b3261e':MUT,tw=wide(tag,21,500),tx=R-nw-wide(num,50,400)-24-tw-32;x.strokeStyle=tc;x.lineWidth=1.5;x.beginPath();x.roundRect?x.roundRect(tx,y-33,tw+32,36,18):x.rect(tx,y-33,tw+32,36);x.stroke();T(tag,tx+16,y-8.5,21,500,tc,'left');
+ const tag=d.st=='cancel'?`${txt.cancelled} ${d.cat?dt(d.cat):''}`.trim():d.imp||d.copied?txt.copy:txt.original,tc=band?'#fff':d.st=='cancel'?'#b3261e':MUT,tw=wide(tag,21,500),tx=R-nw-wide(num,50,400)-24-tw-32;x.strokeStyle=tc;x.lineWidth=1.5;x.beginPath();x.roundRect?x.roundRect(tx,y-33,tw+32,36,18):x.rect(tx,y-33,tw+32,36);x.stroke();T(tag,tx+16,y-8.5,21,500,tc,'left');
  /* who and when */
  if(band){tint(0,336,W,150,0);y=382}else y+=74;
  const C2=L+(R-L)*(r?.56:.42),LB=(s,px,al='right')=>T(s,px,y,20,400,MUT,al);
@@ -391,7 +391,9 @@ const A={
  cmenu(i){const b=(a,l)=>`<button data-a="${a}" data-i="${i}">${l}</button>`;dlg(`<div class="row sp"><h2 class="cut">${esc(cl(i).name)}</h2><button class="ic" data-a="close" aria-label="${txt.close}">${ic('x')}</button></div><div class="menu">${b('new',txt.newDocument)}${b('hist',txt.allDocuments)}${b('client',txt.editDetails)}</div>`,1)},
  zoom(_,b){b.classList.toggle('in');redraw()},full(){bigDlg(`<div class="st"><div class="row sp"><h2>${txt.preview}</h2><button class="ic" data-a="close" aria-label="${txt.close}">${ic('x')}</button></div><div class="zoom" data-a="zoom"><canvas id="fullcv" role="img" aria-label="${txt.templatePreview}"></canvas></div></div>`)},
  view(i){const d=S.docs.find(d=>d.id==i);bigDlg(`<div class="st"><div class="row sp"><h2>${TN[d.t]} ${d.n}</h2><button class="ic" data-a="close" aria-label="${txt.close}">${ic('x')}</button></div><div class="zoom" data-a="zoom"><canvas id="viewcv" data-id="${d.id}" role="img" aria-label="${TN[d.t]} ${d.n}, ${esc(cl(d.c).name)}, ${nis(d.amt)}"></canvas></div>${d.t=='d'&&got(d.id).length?`<p class="mut">${txt.receipts}: ${got(d.id).map(x=>`<span class="go" data-a="view" data-i="${x.id}">${x.n} (${nis(x.amt)})</span>`).join(', ')}${d.st=='open'?`. ${txt.balance} ${nis(bal(d))}`:''}</p>`:''}<div class="bar row"><button class="main" data-a="pdf" data-i="${d.id}">${txt.download} PDF</button>${d.imp?'':`<button data-a="mail" data-i="${d.id}">${txt.sendEmail}</button>`}</div></div>`)},
- pdf(i,b){run(async()=>{const d=S.docs.find(d=>d.id==i);put(`${d.t=='r'?'receipt':'invoice'}-${d.n}.pdf`,await docPdf(d));if(b.closest('.menu'))A.close()},b)},
+ /* The file is ready before the original is taken, so a failure does not use it up */
+ pdf(i,b){run(async()=>{const d=S.docs.find(d=>d.id==i);let f=await docPdf(d),first=false;if(!d.copied&&!d.imp&&d.st!='cancel'){first=await rpc('take_original',{p_document:d.id});d.copied=true;if(!first)f=await docPdf(d)}
+  put(`${d.t=='r'?'receipt':'invoice'}-${d.n}${first||d.st=='cancel'?'':'-copy'}.pdf`,f);if(b.closest('.menu'))A.close();redraw();toast(d.st=='cancel'?txt.fileDone:first?txt.originalDone:txt.copyDone)},b)},
  mail(i){mailDlg(i?S.docs.find(d=>d.id==i):sample())},
  cancel(i){const d=S.docs.find(d=>d.id==i);dlg(`<form id="xf" data-i="${i}" class="st"><h2>${txt.cancellation} ${TN[d.t]} ${d.n}</h2><p>${txt.cancelWarning}</p><label>${txt.reason}<input id="x-why" maxlength="300"></label><div class="row"><button class="main">${txt.cancelDocument}</button><button type="button" data-a="close">${txt.back}</button></div></form>`,1)},
  cimport(){guard(()=>dlg(`<div class="st"><div class="row sp"><h2>${txt.importClients}</h2><button class="ic" data-a="close" aria-label="${txt.close}">${ic('x')}</button></div><p>${txt.importClientsHint}</p><label class="fl"><input type="file" id="cimp" accept=".csv,text/csv" aria-label="${txt.clientsFile}"><span class="fb">${txt.chooseFile}</span></label><div id="cimpo" role="status"></div><p class="mut">${txt.importClientsNote}</p></div>`,1))},
@@ -430,7 +432,7 @@ const zip=files=>{const E=new TextEncoder,now=new Date(),T=now.getHours()<<11|no
   const h=(len,sig)=>{const b=new Uint8Array(len+n.length),v=new DataView(b.buffer),o=len==46?2:0;v.setUint32(0,sig,true);if(o)v.setUint16(4,20,true);v.setUint16(4+o,20,true);v.setUint16(10+o,T,true);v.setUint16(12+o,D,true);v.setUint32(14+o,c,true);v.setUint32(18+o,data.length,true);v.setUint32(22+o,data.length,true);v.setUint16(26+o,n.length,true);if(o)v.setUint32(42,at,true);b.set(n,len);return b};
   const a=h(30,0x04034b50),d=h(46,0x02014b50);out.push(a,data);dir.push(d);at+=a.length+data.length;dz+=d.length}
  const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,dir.length,true);e.setUint16(10,dir.length,true);e.setUint32(12,dz,true);e.setUint32(16,at,true);return new Blob([...out,...dir,e.buffer],{type:'application/zip'})};
-const makeBackup=async step=>{const q=(t,c='*',o='id')=>all(()=>sb.from(t).select(c).order(o)),[businesses,clients,documents,drafts,audit_log]=await Promise.all([q('businesses'),q('clients'),q('documents','*,document_payments(*),document_items(*)'),q('drafts'),q('audit_log')]);
+const makeBackup=async step=>{const q=(t,c='*',o='id')=>all(()=>sb.from(t).select(c).order(o)),[businesses,clients,documents,drafts,audit_log]=await Promise.all([q('businesses'),q('clients'),q('documents','*,document_payments(*),document_items(*),document_originals(at)'),q('drafts'),q('audit_log')]);
  const E=new TextEncoder,files=[],bytes=async b=>new Uint8Array(await b.arrayBuffer()),cell=v=>'"'+String(v??'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"',table=(n,rows)=>files.push([n,E.encode('\ufeff'+rows.map(w=>w.map(cell).join(',')).join('\r\n'))]);
  const ds=documents.map(toDoc).sort((a,b)=>a.t.localeCompare(b.t)||a.n-b.n),own=ds.filter(d=>!d.imp),name=new Map(clients.map(c=>[c.id,c.name]));
  const paths=[...new Set([...businesses,...documents.map(d=>d.business_snapshot)].flatMap(b=>[b?.logo_path,b?.signature_path]).filter(Boolean))],n=own.length+paths.length;let i=0;step(0,n);
@@ -438,7 +440,7 @@ const makeBackup=async step=>{const q=(t,c='*',o='id')=>all(()=>sb.from(t).selec
  table('documents.csv',[[txt.documentType,txt.placeholders.number.slice(1,-1),txt.date,txt.client,txt.description,txt.discount,txt.total,txt.backupStatus,txt.payBy,txt.backupSource],...ds.map(d=>[TN[d.t],d.n,dt(d.date),d.cs.name||name.get(d.c),d.desc,d.disc||'',d.amt,txt.backupStates[d.st],d.due?dt(d.due):'',d.imp?txt.backupImported:'recibo'])]);
  table('payments.csv',[[txt.receiptNumber,txt.date,txt.client,txt.paymentMethod,txt.amount],...ds.flatMap(d=>d.pays.map(p=>[d.n,dt(p.date),d.cs.name||name.get(d.c),PM[p.m][1],p.amt]))]);
  table('clients.csv',[[txt.client,txt.email,txt.phone],...clients.map(c=>[c.name,c.email,c.phone])]);
- for(const d of own){files.push([`documents/${d.t=='r'?'receipt':'invoice'}-${d.n}.pdf`,await bytes(await docPdf(d))]);step(++i,n)}
+ for(const d of own){files.push([`documents/${d.t=='r'?'receipt':'invoice'}-${d.n}.pdf`,await bytes(await docPdf({...d,copied:true}))]);step(++i,n)}
  for(const p of paths){files.push(['files/'+p.split('/').slice(1).join('/'),await bytes(ok(await sb.storage.from('files').download(p)))]);step(++i,n)}
  return{blob:zip(files),docs:documents.length,clients:clients.length,pdfs:own.length}};
 A.backup=(_,b)=>guard(()=>run(async()=>{dlg(`<div class="st done"><h2>${txt.backupWorking}</h2><p class="mut" id="bk-n"></p></div>`,1);
