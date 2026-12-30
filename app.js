@@ -45,7 +45,11 @@ const TOAST=$('#toast');
 const toast=x=>{const t=TOAST;($('#dlg').open?$('#dlg'):document.body).append(t);t.textContent=x;clearTimeout(tt);tt=setTimeout(()=>t.textContent='',4200)};
 /* Logo and signature: private files, loaded once and kept in memory */
 const imgs=new Map;
-const getImg=p=>{if(!p)return Promise.resolve(null);if(!imgs.has(p)){const e={img:null};e.p=(async()=>{const u=URL.createObjectURL(ok(await sb.storage.from('files').download(p))),i=new Image;i.src=u;await i.decode();e.img=i;return i})().catch(x=>{console.error(x);imgs.delete(p);return null});imgs.set(p,e)}return imgs.get(p).p};
+/* Transparent margins in the file are cut off, so the logo and the signature get the full space */
+const trim=i=>{const w=i.naturalWidth,h=i.naturalHeight,k=Math.min(1,600/Math.max(w,h)),c=document.createElement('canvas'),W=c.width=Math.max(1,Math.round(w*k)),H=c.height=Math.max(1,Math.round(h*k)),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(i,0,0,W,H);
+ const p=x.getImageData(0,0,W,H).data;let l=W,t=H,r=-1,b=-1;for(let y=0;y<H;y++)for(let z=0;z<W;z++)if(p[(y*W+z)*4+3]>12){if(z<l)l=z;if(z>r)r=z;if(y<t)t=y;b=y}
+ if(r<0)return i;const X=Math.max(0,(l-1)/k),Y=Math.max(0,(t-1)/k),o=document.createElement('canvas');o.width=Math.ceil(Math.min(w,(r+2)/k)-X);o.height=Math.ceil(Math.min(h,(b+2)/k)-Y);o.getContext('2d').drawImage(i,-X,-Y);return o};
+const getImg=p=>{if(!p)return Promise.resolve(null);if(!imgs.has(p)){const e={img:null};e.p=(async()=>{const u=URL.createObjectURL(ok(await sb.storage.from('files').download(p))),i=new Image;i.src=u;await i.decode();return e.img=trim(i)})().catch(x=>{console.error(x);imgs.delete(p);return null});imgs.set(p,e)}return imgs.get(p).p};
 const img=p=>{if(!p)return null;const e=imgs.get(p);if(e)return e.img;getImg(p).then(i=>i&&redraw());return null};
 const V={home:txt.home,docs:txt.documents,open:txt.charges,clients:txt.clients,report:txt.report,details:txt.myDetails};
 const shift=(m,n)=>{const d=new Date(+m.slice(0,4),+m.slice(5)-1+n,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
@@ -107,7 +111,7 @@ const draw=(cv,d)=>{
  list.forEach((p,i)=>{const b=y+pitch*.5+9;if(r){T(PM[p.m][1],R-18,b,25);T(p.date?dt(p.date):'',L+(R-L)*.56,b,25);T(nis(p.amt||0),L+18,b,25,500,INK,'left',300)}else{T(p.name||txt.details,R-18,b,25,400,INK,'right',R-Q-70);T(String(p.qty),Q,b,25,400,INK,'center');T(nis(p.price||0),PR,b,25,400,INK,'left',Q-PR-40);T(nis(r2(p.qty*p.price)),L+18,b,25,500,INK,'left',PR-L-36)}y+=pitch;rule(y-1)});
  /* the sum, and for an invoice how to pay it */
  y+=26;let v=y;if(d.disc>0){for(const [l,a] of [[txt.beforeDiscount,nis(r2((d.amt||0)+d.disc))],[txt.discount+(d.pct?` ${d.pct}%`:''),'\u2066-'+nis(d.disc)+'\u2069']]){T(l,L+TW-20,v+26,23,400,MUT);T(a,L+18,v+26,23,400,MUT,'left',180);v+=38}v+=8}
- box(L,v,TW,84,12,col);T(r?txt.totalPaid:txt.totalDue,L+TW-22,v+51,23,500,'#fff');T(nis(d.amt||0),L+22,v+56,40,700,'#fff','left',TW-180);
+ tint(L,v,TW,76,10);T(r?txt.totalPaid:txt.totalDue,L+TW-18,v+46,23,500,'#4a4f55');T(nis(d.amt||0),L+18,v+50,35,600,col,'left',TW-180);
  if(how.length){T(txt.howToPay,R,y+24,20,400,MUT);how.forEach((s,i)=>T(s,R,y+60+i*32,23,400,INK,'right',R-L-TW-40))}
  y+=th;if(notes.length){y+=26;for(const l of notes){T(l,R,y+20,23,400,'#3b4046');y+=33}}
  /* signature */
