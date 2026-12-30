@@ -71,9 +71,11 @@ const draw=(cv,d)=>{
  const W=1240,H=1754,x=cv.getContext('2d'),m=look(d),c=who(d),logo=d.imp?null:img(m.logo),sign=d.imp?null:img(m.sign),test=m.test,draft=!d.id&&!test,r=d.t=='r',col=m.color,side=m.tpl=='side',band=m.tpl=='band',INK='#1f2328',MUT='#6b7076',BAR=350,L=side?76:104,R=side?W-BAR-64:W-104;
  /* on screen the drawing matches the size shown, which keeps small text sharp */
  const K=cv.isConnected&&cv.clientWidth?Math.min(2.5,cv.clientWidth*devicePixelRatio/W):2;cv.width=Math.round(W*K);cv.height=Math.round(H*K);x.scale(K,K);x.fillStyle='#fff';x.fillRect(0,0,W,H);x.direction='rtl';x.textBaseline='alphabetic';
- const T=(s,px,py,sz,w=400,c=INK,al='right',mw=1000)=>{x.font=`${w} ${sz}px Heebo,Arial`;x.fillStyle=c;x.textAlign=al;x.fillText(s,px,py,mw)};
- const wide=(s,sz,w)=>{x.font=`${w} ${sz}px Heebo,Arial`;return x.measureText(s).width};
- const lines=(s,sz,max)=>{x.font=`400 ${sz}px Heebo,Arial`;const o=[];for(const p of String(s||'').split('\n')){let l='';for(const w of p.split(' ')){if(l&&x.measureText(l+w).width>max){o.push(l);l=''}l+=w+' '}o.push(l)}return o};
+ /* all text sizes in one place */
+ const F=(w,sz)=>`${w} ${Math.max(17,sz*.88)}px Heebo,Arial`;
+ const T=(s,px,py,sz,w=400,c=INK,al='right',mw=1000)=>{x.font=F(w,sz);x.fillStyle=c;x.textAlign=al;x.fillText(s,px,py,mw)};
+ const wide=(s,sz,w)=>{x.font=F(w,sz);return x.measureText(s).width};
+ const lines=(s,sz,max)=>{x.font=F(400,sz);const o=[];for(const p of String(s||'').split('\n')){let l='';for(const w of p.split(' ')){if(l&&x.measureText(l+w).width>max){o.push(l);l=''}l+=w+' '}o.push(l)}return o};
  const rule=(y,h=1.5,c='#e1e4e7')=>{x.fillStyle=c;x.fillRect(L,y,R-L,h)};
  const box=(a,b,w,h,k,f)=>{x.fillStyle=f;x.beginPath();x.roundRect?x.roundRect(a,b,w,h,k):x.rect(a,b,w,h);x.fill()};
  const tint=(a,b,w,h,k)=>{x.save();x.globalAlpha=.08;box(a,b,w,h,k,col);x.restore()};
@@ -91,8 +93,8 @@ const draw=(cv,d)=>{
  else if(band){
   /* the header carries the sender and the title, and the strip under it says who and when */
   x.save();x.beginPath();x.rect(0,0,W,336);x.clip();x.fillStyle=col;x.fillRect(0,0,W,336);x.fillStyle='#fff';for(const [a,b,q,o] of [[120,30,330,.06],[330,330,210,.05]]){x.globalAlpha=o;x.beginPath();x.arc(a,b,q,0,7);x.fill()}x.restore();
-  const F='rgba(255,255,255,.88)',used=logo?mark(104,300,136,m.lst):0,room=R-L-(used?used+40:0);
-  T(m.name,R,100,42,700,'#fff','right',room);T(dealer,R,140,22,400,F,'right',room);
+  const FW='rgba(255,255,255,.88)',used=logo?mark(104,300,136,m.lst):0,room=R-L-(used?used+40:0);
+  T(m.name,R,100,42,700,'#fff','right',room);T(dealer,R,140,22,400,FW,'right',room);
   x.fillStyle='rgba(255,255,255,.28)';x.fillRect(L,204,R-L,1.5);y=286}
  else{x.fillStyle=col;x.fillRect(R-84,0,84,12);T(m.name,R,112,42,700,INK,'right',600);T(dealer,R,150,22,400,MUT,'right',500);if(logo){mark(122,300,130);T(info.join('  |  '),R,190,21,400,MUT,'right',640)}else info.forEach((s,i)=>T(s,L,96+i*32,22,400,MUT,'left',420));
   rule(236);y=328}
@@ -330,7 +332,9 @@ const bigDlg=h=>{dlg(h);$('#dlg').className='big-doc';redraw()};
 const newDoc=(c,t)=>{if(!S.clients.length){A.client();toast(txt.addClientFirst);return}if(c||!S.draft||S.draft.ref||S.draft.did)S.draft={...blank(),...(c?{c}:{})};if(t)S.draft.t=t;form()};
 const mailDlg=(d,msg)=>{const c=cl(d.c);dlg(`<div class="st"><h2>${msg||txt.emailWillLook}</h2><p class="mut">${S.me.test?txt.testNoMail+' ':''}${txt.emailNotConnected}PDF ${txt.andSendIt}</p><div><b>${txt.emailTo}</b> <bdi>${esc(d.id?c.mail||txt.noClientEmail:'client@example.com')}</bdi></div><div><b>${txt.emailSubjectLabel}</b> ${esc(fill(S.me.subj||SUBJ,d))}</div><div class="mail">${esc(fill(S.me.body||BODY,d))}</div><div class="row">${d.id?`<button class="main" data-a="pdf" data-i="${d.id}">${txt.download} PDF</button>`:''}<button data-a="close">${txt.close}</button></div></div>`,1)};
 const put=(name,data)=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
-const docPdf=async d=>{await docFonts();const im=d.imp?[]:[look(d).logo,look(d).sign].filter(Boolean);if((await Promise.all(im.map(getImg))).includes(null))throw Error('image missing');const c=document.createElement('canvas');draw(c,d);const p=new jspdf.jsPDF({unit:'mm',format:'a4'});p.addImage(c.toDataURL('image/jpeg',.92),'JPEG',0,0,210,297);return p.output('blob')};
+/* Opens with the whole page in view; without this the library asks the reader to fill the width of the window */
+const newPdf=()=>{const p=new jspdf.jsPDF({unit:'mm',format:'a4'});p.setDisplayMode('fullpage');return p};
+const docPdf=async d=>{await docFonts();const im=d.imp?[]:[look(d).logo,look(d).sign].filter(Boolean);if((await Promise.all(im.map(getImg))).includes(null))throw Error('image missing');const c=document.createElement('canvas');draw(c,d);const p=newPdf();p.addImage(c.toDataURL('image/jpeg',.92),'JPEG',0,0,210,297);return p.output('blob')};
 const A={
  close(){$('#dlg').close()},new(i){guard(()=>fresh(()=>newDoc(i)))},newr(){fresh(()=>newDoc('','r'))},newd(){fresh(()=>newDoc('','d'))},startnew(){S.draft=null;remember();A.close();after()},save(_,b){saveThen(()=>{},b)},discard(){discard();render()},gsave(_,b){A.close();saveThen(after,b)},gdrop(){A.close();discard();render();after()},month(i){yr=+i.slice(0,4);fm=i.length>4?+i.slice(5):'y';ft='r';q='';location.hash='docs'},hist(i){A.close();location.hash='client-'+i},
  type(i){sync();S.draft.t=i;form()},addpay(){if(document.querySelectorAll('.pay').length>9)return toast(txt.maxRows);sync();S.draft.t=='r'?S.draft.pays.push({m:'bank',date:today(),amt:''}):S.draft.items.push({name:'',qty:1,price:''});form()},delpay(_,b){if(document.querySelectorAll('.pay').length<2)return toast(txt.minRows);b.closest('.pay').remove();sync()},
@@ -356,7 +360,7 @@ const A={
  rpdf(){if(!window.jspdf)return toast((txt.thePart+'PDF '+txt.didNotLoad));run(async()=>{await docFonts();const D=repData(),N=25,o={title:repTitle(),sub:repSub(),total:D.total,count:D.count},pages=[],add=(c,l)=>{for(let i=0;i<l.length;i+=N)pages.push([c,l.slice(i,i+N)])},R=1150,L=90;
   if(rep.by!='receipt')add([[rep.by=='month'&&rep.y=='all'?txt.year:txt.repBy[rep.by],R-16,'right',380],[txt.receipts,R-420,'right',120],[txt.share,R-570,'right',90],...(D.prev?[[rep.p=='x'?txt.yearBefore:String(rep.y-1),R-700,'right',160]]:[]),[txt.amount,L+16,'left',170]],D.g.map(g=>[g.n,g.c,Math.round(g.v/D.total*100)+'%',...(D.prev?[g.p?nis(g.p):'']:[]),nis(g.v)]));
   if(rep.by=='receipt'||rep.list)add([[txt.date,R-16,'right',150],[txt.receipt,R-180,'right',90],[txt.client,R-290,'right',230],[txt.description,R-535,'right',255],[txt.payment,R-805,'right',130],[txt.amount,L+16,'left',130]],[...D.docs].reverse().map(d=>[dt(d.date),d.n,who(d).name,d.desc,d.pays.length>1?txt.split:PM[d.pays[0].m][0],nis(d.amt)]));
-  const p=new jspdf.jsPDF({unit:'mm',format:'a4'});pages.forEach(([c,l],i)=>{const v=repPage(o,c,l,i+1,pages.length);if(i)p.addPage();p.addImage(v.toDataURL('image/jpeg',.92),'JPEG',0,0,210,297)});put(repFile()+'.pdf',p.output('blob'))})},
+  const p=newPdf();pages.forEach(([c,l],i)=>{const v=repPage(o,c,l,i+1,pages.length);if(i)p.addPage();p.addImage(v.toDataURL('image/jpeg',.92),'JPEG',0,0,210,297)});put(repFile()+'.pdf',p.output('blob'))})},
  csv(){const f=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"',D=repData(),pd=(d,m,a)=>d.pays.find(p=>p.m==m&&p.amt==a)?.date||d.date;put(repFile()+'.csv',new Blob(['\ufeff'+[[txt.date,txt.receiptNumber,txt.client,txt.description,txt.paymentMethod,txt.paidOnCol,txt.amount],...D.rows.map(x=>[dt(x.d.date),x.d.n,who(x.d).name,x.d.desc,PM[x.m][1],dt(pd(x.d,x.m,x.amt)),x.amt]),['','','','','',txt.total,D.total]].map(r=>r.map(f).join(',')).join('\r\n')],{type:'text/csv'}))},
  repby(i){rep.by=i;render()},unrep(i){rep[i]='';render()},drill(i){if(rep.by=='month'){if(rep.y=='all')rep.y=+i;else{rep.y=+i.slice(0,4);rep.p='m-'+ +i.slice(5);rep.by='receipt'}}else if(rep.by=='client'){rep.c=i;rep.by='month'}else{rep.m=i;rep.by='client'}render();scrollTo(0,0)},
  tpl(i){set({tpl:i})},color(i){set({color:i})},nologo(i){set({[i]:''})},
@@ -414,7 +418,7 @@ const keepDraft=b=>run(async()=>{if($('#nf'))S.draft=readDraft();const{did,...d}
   if(did)ok(await sb.from('drafts').update({data:d,updated_at:new Date().toISOString()}).eq('id',did).select('id').single());else ok(await sb.from('drafts').insert({business_id:S.me.id,data:d}));
   S.draft=null;remember();await load();q=fm=ft='';A.close();location.hash='docs';render();toast(txt.draftSaved)},b);
 /* After issuing: a short confirmation and what to do next, without showing the document again */
-const issued=(d,m,fresh)=>{dlg(`<div class="st done"><div class="row sp"><span></span><button class="ic" data-a="close" aria-label="${txt.close}">${ic('x')}</button></div>${fresh?'<svg class="tick" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><path d="M15 24.5l6.5 6.5L34 18"/></svg>':''}<h2>${m}</h2><p class="mut">${esc(who(d).name)}, ${nis(d.amt)}</p><p>${txt.whatNext}</p><button class="main" data-a="pdf" data-i="${d.id}" autofocus>${txt.download} PDF</button><button data-a="mail" data-i="${d.id}">${txt.sendEmail}</button><button data-a="close">${txt.close}</button></div>`,1);TOAST.textContent=''};
+const issued=(d,m,fresh)=>{dlg(`<div class="st done"><div class="row sp"><span></span><button class="ic" data-a="close" aria-label="${txt.close}">${ic('x')}</button></div>${fresh?'<svg class="tick" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><path d="M15 24.5l6.5 6.5L34 18"/></svg>':''}<h2>${m}</h2><p class="mut">${esc(who(d).name)}, ${nis(d.amt)}</p><p>${txt.whatNext}</p><button class="main" data-a="pdf" data-i="${d.id}" autofocus>${txt.download} PDF</button><button data-a="mail" data-i="${d.id}">${txt.sendEmail}</button></div>`,1);TOAST.textContent=''};
 const issue=b=>run(async()=>{const d=S.draft;
   d.rid||=crypto.randomUUID(); // the same id on a retry never issues twice
   const x=await rpc('issue_document',{p:{type:d.t=='r'?'receipt':'invoice',request_id:d.rid,business_id:S.me.id,client_id:d.c,description:d.desc,notes:d.notes,footer:d.foot,due_date:d.t=='d'?d.due:null,source_invoice_id:d.t=='r'?d.ref:null,discount:d.disc||0,discount_percent:d.pct||null,payments:d.t=='r'?d.pays.map(p=>({method:p.m,paid_on:p.date,amount:p.amt})):null,items:d.t=='d'?d.items.map(p=>({name:p.name,quantity:p.qty,unit_price:p.price})):null}});
