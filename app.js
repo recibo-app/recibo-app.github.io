@@ -58,9 +58,11 @@ const cid=()=>{const m=/^#client-(.+)$/.exec(location.hash);return m&&S.clients.
 const view=()=>cid()?'client':V[location.hash.slice(1)]?location.hash.slice(1):'home';
 const opt=(l,v)=>l.map(([a,b])=>`<option value="${esc(a)}"${a==v?' selected':''}>${esc(b)}</option>`).join('');
 
+/* A real document keeps the business details and design it was issued with. A test one follows the current settings, so designs can be tried */
+const look=d=>d.biz&&!(d.biz.test&&S.me.test)?d.biz:S.me;
 /* The document itself: one drawing serves both the preview and the PDF */
 const draw=(cv,d)=>{
- const W=1240,H=1754,x=cv.getContext('2d'),m=d.biz||S.me,c=who(d),logo=d.imp?null:img(m.logo),sign=d.imp?null:img(m.sign),test=m.test,draft=!d.id&&!test,r=d.t=='r',col=m.color,side=m.tpl=='side',band=m.tpl=='band',INK='#1f2328',MUT='#6b7076',BAR=350,L=side?76:104,R=side?W-BAR-64:W-104;
+ const W=1240,H=1754,x=cv.getContext('2d'),m=look(d),c=who(d),logo=d.imp?null:img(m.logo),sign=d.imp?null:img(m.sign),test=m.test,draft=!d.id&&!test,r=d.t=='r',col=m.color,side=m.tpl=='side',band=m.tpl=='band',INK='#1f2328',MUT='#6b7076',BAR=350,L=side?76:104,R=side?W-BAR-64:W-104;
  /* on screen the drawing matches the size shown, which keeps small text sharp */
  const K=cv.isConnected&&cv.clientWidth?Math.min(2.5,cv.clientWidth*devicePixelRatio/W):2;cv.width=Math.round(W*K);cv.height=Math.round(H*K);x.scale(K,K);x.fillStyle='#fff';x.fillRect(0,0,W,H);x.direction='rtl';x.textBaseline='alphabetic';
  const T=(s,px,py,sz,w=400,c=INK,al='right',mw=1000)=>{x.font=`${w} ${sz}px Heebo,Arial`;x.fillStyle=c;x.textAlign=al;x.fillText(s,px,py,mw)};
@@ -69,34 +71,37 @@ const draw=(cv,d)=>{
  const rule=(y,h=1.5,c='#e1e4e7')=>{x.fillStyle=c;x.fillRect(L,y,R-L,h)};
  const box=(a,b,w,h,k,f)=>{x.fillStyle=f;x.beginPath();x.roundRect?x.roundRect(a,b,w,h,k):x.rect(a,b,w,h);x.fill()};
  const tint=(a,b,w,h,k)=>{x.save();x.globalAlpha=.08;box(a,b,w,h,k,col);x.restore()};
- /* the logo keeps its shape; right is the edge it leans on */
- const mark=(right,top,mw,mh,pad)=>{const k=Math.min(mw/logo.width,mh/logo.height),w=logo.width*k,h=logo.height*k;if(pad)box(right-w-2*pad,top,w+2*pad,h+2*pad,10,'#fff');x.drawImage(logo,right-w-pad,top+pad,w,h);return[w+2*pad,h+2*pad]};
+ /* the logo keeps its shape and sits on the left, centred on the line cy */
+ const mark=(cy,mw,mh,pad)=>{const k=Math.min(mw/logo.width,mh/logo.height),w=logo.width*k,h=logo.height*k;if(pad)box(L,cy-h/2-pad,w+2*pad,h+2*pad,12,'#fff');x.drawImage(logo,L+pad,cy-h/2,w,h);return w+2*pad};
  const wm=d.st=='cancel'?txt.cancelled:d.imp?txt.copy:test?txt.testMark:draft?txt.previewMark:'';x.save();x.translate((L+R)/2,1180);x.rotate(-.16);T(wm,0,0,140,700,d.st=='cancel'?'rgba(179,38,30,.14)':'rgba(0,0,0,.04)','center');x.restore();
  const name=TN[d.t],num=String(d.n||''),dealer=`${txt.exemptDealer} ${m.num}`,info=[m.addr,m.phone,m.mail].filter(Boolean),how=r?[]:String(m.bank||'').split(' | ').filter(Boolean).flatMap(s=>s.split(', ')).slice(0,6);
  let y;
  /* sender, in one of three layouts */
  if(side){const E=W-52,mw=BAR-92;tint(W-BAR,0,BAR,H,0);x.fillStyle=col;x.fillRect(W-14,0,14,H);let v=84;
-  if(logo)v+=mark(E,v,mw,170,0)[1]+30;
   for(const l of lines(m.name,38,mw*.94)){v+=40;T(l.trim(),E,v,38,700,col,'right',mw);v+=6}
   v+=34;T(dealer,E,v,22,400,'#4a4f55','right',mw);v+=30;x.save();x.globalAlpha=.3;x.fillStyle=col;x.fillRect(E-mw,v,mw,1.5);x.restore();v+=16;
   for(const s of info)for(const l of lines(s,22,mw)){v+=34;T(l.trim(),E,v,22,400,INK,'right',mw)}
-  y=142}
- else if(band){x.fillStyle=col;x.fillRect(0,0,W,216);let a=R;if(logo){const h=logo.height*Math.min(220/logo.width,112/logo.height)+28;a=R-mark(R,(216-h)/2,220,112,14)[0]-28}
-  T(m.name,a,108,44,700,'#fff','right',a-L-(logo?20:380));T(dealer,a,150,22,400,'rgba(255,255,255,.86)','right',400);if(!logo)info.forEach((s,i)=>T(s,L,108+(i-(info.length-1)/2)*34+8,22,400,'#fff','left',360));else{T(info.join('  |  '),a,182,20,400,'rgba(255,255,255,.86)','right',a-L)}
-  y=322}
- else{x.fillStyle=col;x.fillRect(R-84,0,84,12);if(logo){mark(R,70,280,130,0);T(m.name,L,96,28,600,INK,'left',560);[dealer,...info].forEach((s,i)=>T(s,L,130+i*31,21,400,MUT,'left',520))}else{T(m.name,R,118,44,700,INK,'right',600);T(dealer,R,158,22,400,MUT,'right',500);info.forEach((s,i)=>T(s,L,100+i*32,22,400,MUT,'left',420))}
-  rule(244);y=336}
+  y=142;if(logo){mark(120,300,120,0);y=276}}
+ else if(band){
+  /* the header carries the sender and the title, and the strip under it says who and when */
+  x.save();x.beginPath();x.rect(0,0,W,336);x.clip();x.fillStyle=col;x.fillRect(0,0,W,336);x.fillStyle='#fff';for(const [a,b,q,o] of [[120,30,330,.06],[330,330,210,.05]]){x.globalAlpha=o;x.beginPath();x.arc(a,b,q,0,7);x.fill()}x.restore();
+  const F='rgba(255,255,255,.88)',used=logo?mark(108,260,104,14):0,room=R-L-(used?used+40:0);
+  T(m.name,R,100,42,700,'#fff','right',room);T(dealer,R,140,22,400,F,'right',room);
+  x.fillStyle='rgba(255,255,255,.28)';x.fillRect(L,204,R-L,1.5);y=286}
+ else{x.fillStyle=col;x.fillRect(R-84,0,84,12);T(m.name,R,112,42,700,INK,'right',600);T(dealer,R,150,22,400,MUT,'right',500);if(logo){mark(122,300,130,0);T(info.join('  |  '),R,190,21,400,MUT,'right',640)}else info.forEach((s,i)=>T(s,L,96+i*32,22,400,MUT,'left',420));
+  rule(236);y=328}
  /* what it is */
- const nw=wide(name+' ',54,700);T(name,R,y,54,700);T(num,R-nw,y,54,400,col,'right',360);
- const tag=d.st=='cancel'?`${txt.cancelled} ${d.cat?dt(d.cat):''}`.trim():d.imp?txt.copy:txt.original,tc=d.st=='cancel'?'#b3261e':MUT,tw=wide(tag,21,500);x.strokeStyle=tc;x.lineWidth=1.5;x.beginPath();x.roundRect?x.roundRect(L,y-34,tw+36,40,20):x.rect(L,y-34,tw+36,40);x.stroke();T(tag,L+18,y-7,21,500,tc,'left');
+ const nw=wide(name+' ',54,700);T(name,R,y,54,700,band?'#fff':INK);T(num,R-nw,y,54,400,band?'#fff':col,'right',360);
+ const tag=d.st=='cancel'?`${txt.cancelled} ${d.cat?dt(d.cat):''}`.trim():d.imp?txt.copy:txt.original,tc=band?'#fff':d.st=='cancel'?'#b3261e':MUT,tw=wide(tag,21,500);x.strokeStyle=tc;x.lineWidth=1.5;x.beginPath();x.roundRect?x.roundRect(L,y-34,tw+36,40,20):x.rect(L,y-34,tw+36,40);x.stroke();T(tag,L+18,y-7,21,500,tc,'left');
  /* who and when */
- y+=74;const C2=r?L+150:L+(R-L)*.42,LB=(s,px,al='right')=>T(s,px,y,20,400,MUT,al);
+ if(band){tint(0,336,W,150,0);y=382}else y+=74;
+ const C2=r?L+150:L+(R-L)*.42,LB=(s,px,al='right')=>T(s,px,y,20,400,MUT,al);
  LB(txt.to,R);T(c.name||txt.clientName,R,y+36,28,600,INK,'right',r?R-L-190:R-C2-30);if(c.phone)T(c.phone,R,y+68,22,400,MUT);
  LB(txt.date,C2);T(dt(d.date),C2,y+36,25,500);if(!r){LB(txt.payBy,L,'left');T(dt(d.due||d.date),L,y+36,25,500,INK,'left')}
  /* what for */
- y+=c.phone?124:96;const inv=d.ref&&S.docs.find(x=>x.id==d.ref);LB(r?txt.forWork+(inv?` (${txt.byInvoice} ${inv.n})`:''):txt.forWork,R);T(d.desc||txt.workDescription,R,y+36,28,600,INK,'right',R-L);y+=74;
+ if(band)y=540;else y+=c.phone?124:96;const inv=d.ref&&S.docs.find(x=>x.id==d.ref);LB(r?txt.forWork+(inv?` (${txt.byInvoice} ${inv.n})`:''):txt.forWork,R);T(d.desc||txt.workDescription,R,y+36,28,600,INK,'right',R-L);y+=74;
  /* the parts below the rows are measured first, so the rows get what is left */
- const list=r?d.pays||[]:d.items||[],notes=d.notes?lines(d.notes,23,R-L):[],foot=d.foot?lines(d.foot,20,R-L):[],end=H-84-foot.length*28-(foot.length?22:0),mine=sign||test&&!d.imp,sh=mine?150:0,cut=d.disc>0?84:0,TW=side?380:430,th=Math.max(cut+104,how.length?how.length*32+44:0),nh=notes.length?notes.length*33+36:0,pitch=Math.min(58,(end-sh-y-52-26-th-nh-20)/Math.max(1,list.length));
+ const list=r?d.pays||[]:d.items||[],notes=d.notes?lines(d.notes,23,R-L):[],foot=d.foot?lines(d.foot,20,R-L):[],low=band&&info.length?62:0,end=H-84-low-foot.length*28-(foot.length?22:0),mine=sign||test&&!d.imp,sh=mine?150:0,cut=d.disc>0?84:0,TW=side?380:430,th=Math.max(cut+104,how.length?how.length*32+44:0),nh=notes.length?notes.length*33+36:0,pitch=Math.min(58,(end-sh-y-52-26-th-nh-20)/Math.max(1,list.length));
  const Q=L+(R-L)*.47,PR=L+(R-L)*.25,head=r?[[txt.paymentMethod,R-18,'right'],[txt.date,L+(R-L)*.56,'right'],[txt.amount,L+18,'left']]:[[txt.details,R-18,'right'],[txt.quantity,Q,'center'],[txt.price,PR,'left'],[txt.total,L+18,'left']];
  tint(L,y,R-L,46,8);head.forEach(([s,p,al])=>T(s,p,y+31,20,500,'#4a4f55',al));y+=50;
  list.forEach((p,i)=>{const b=y+pitch*.5+9;if(r){T(PM[p.m][1],R-18,b,25);T(p.date?dt(p.date):'',L+(R-L)*.56,b,25);T(nis(p.amt||0),L+18,b,25,500,INK,'left',300)}else{T(p.name||txt.details,R-18,b,25,400,INK,'right',R-Q-70);T(String(p.qty),Q,b,25,400,INK,'center');T(nis(p.price||0),PR,b,25,400,INK,'left',Q-PR-40);T(nis(r2(p.qty*p.price)),L+18,b,25,500,INK,'left',PR-L-36)}y+=pitch;rule(y-1)});
@@ -108,8 +113,9 @@ const draw=(cv,d)=>{
  /* signature */
  if(mine){const sy=end-52;if(sign){const k=Math.min(230/sign.width,92/sign.height);x.drawImage(sign,L+130-sign.width*k/2,sy-8-sign.height*k,sign.width*k,sign.height*k)}else scribble(x,L+28,sy-84);x.fillStyle='#b9bec3';x.fillRect(L,sy,260,1.5);T(txt.signature,L+130,sy+28,19,400,MUT,'center')}
  /* bottom of the page */
- rule(H-72-foot.length*28-(foot.length?14:0));foot.forEach((l,i)=>T(l,R,H-70-(foot.length-1-i)*28-8,20,400,'#4a4f55'));
- T(`${name} ${num}, ${txt.issuedOn}${dt(d.date)}${d.imp||!d.at?'':' '+d.at}, ${txt.pageOneOfOne}`,R,H-36,18,400,MUT);T(d.imp?txt.importedCopy:test?txt.testDocument:draft?txt.preview:'',L,H-36,18,400,MUT,'left');
+ rule(H-72-low-foot.length*28-(foot.length?14:0));foot.forEach((l,i)=>T(l,R,H-70-low-(foot.length-1-i)*28-8,20,400,'#4a4f55'));
+ if(low){x.fillStyle=col;x.fillRect(0,H-low,W,low);const z=info.length>1?(R-L)/(info.length-1):0;info.forEach((s,i)=>T(s,R-i*z,H-low/2+7,21,400,'#fff',i==0?'right':i==info.length-1?'left':'center',420))}
+ T(`${name} ${num}, ${txt.issuedOn}${dt(d.date)}${d.imp||!d.at?'':' '+d.at}, ${txt.pageOneOfOne}`,R,H-36-low,18,400,MUT);T(d.imp?txt.importedCopy:test?txt.testDocument:draft?txt.preview:'',L,H-36-low,18,400,MUT,'left');
  return pitch>=40&&foot.length<=5;
 };
 /* An invented signature for test businesses that have not uploaded one. It is never drawn for a real business */
@@ -318,7 +324,7 @@ const bigDlg=h=>{dlg(h);$('#dlg').className='big-doc';redraw()};
 const newDoc=(c,t)=>{if(!S.clients.length){A.client();toast(txt.addClientFirst);return}if(c||!S.draft||S.draft.ref||S.draft.did)S.draft={...blank(),...(c?{c}:{})};if(t)S.draft.t=t;form()};
 const mailDlg=(d,msg)=>{const c=cl(d.c);dlg(`<div class="st"><h2>${msg||txt.emailWillLook}</h2><p class="mut">${S.me.test?txt.testNoMail+' ':''}${txt.emailNotConnected}PDF ${txt.andSendIt}</p><div><b>${txt.emailTo}</b> <bdi>${esc(d.id?c.mail||txt.noClientEmail:'client@example.com')}</bdi></div><div><b>${txt.emailSubjectLabel}</b> ${esc(fill(S.me.subj||SUBJ,d))}</div><div class="mail">${esc(fill(S.me.body||BODY,d))}</div><div class="row">${d.id?`<button class="main" data-a="pdf" data-i="${d.id}">${txt.download} PDF</button>`:''}<button data-a="close">${txt.close}</button></div></div>`,1)};
 const put=(name,data)=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
-const docPdf=async d=>{await docFonts();const im=d.imp?[]:[(d.biz||S.me).logo,(d.biz||S.me).sign].filter(Boolean);if((await Promise.all(im.map(getImg))).includes(null))throw Error('image missing');const c=document.createElement('canvas');draw(c,d);const p=new jspdf.jsPDF({unit:'mm',format:'a4'});p.addImage(c.toDataURL('image/jpeg',.92),'JPEG',0,0,210,297);return p.output('blob')};
+const docPdf=async d=>{await docFonts();const im=d.imp?[]:[look(d).logo,look(d).sign].filter(Boolean);if((await Promise.all(im.map(getImg))).includes(null))throw Error('image missing');const c=document.createElement('canvas');draw(c,d);const p=new jspdf.jsPDF({unit:'mm',format:'a4'});p.addImage(c.toDataURL('image/jpeg',.92),'JPEG',0,0,210,297);return p.output('blob')};
 const A={
  close(){$('#dlg').close()},new(i){guard(()=>fresh(()=>newDoc(i)))},newr(){fresh(()=>newDoc('','r'))},newd(){fresh(()=>newDoc('','d'))},startnew(){S.draft=null;remember();A.close();after()},save(_,b){saveThen(()=>{},b)},discard(){discard();render()},gsave(_,b){A.close();saveThen(after,b)},gdrop(){A.close();discard();render();after()},month(i){yr=+i.slice(0,4);fm=i.length>4?+i.slice(5):'y';ft='r';q='';location.hash='docs'},hist(i){A.close();location.hash='client-'+i},
  type(i){sync();S.draft.t=i;form()},addpay(){if(document.querySelectorAll('.pay').length>9)return toast(txt.maxRows);sync();S.draft.t=='r'?S.draft.pays.push({m:'bank',date:today(),amt:''}):S.draft.items.push({name:'',qty:1,price:''});form()},delpay(_,b){if(document.querySelectorAll('.pay').length<2)return toast(txt.minRows);b.closest('.pay').remove();sync()},
