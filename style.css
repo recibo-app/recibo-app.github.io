@@ -112,3 +112,5 @@ dialog.form-doc{width:min(1280px,calc(100vw - 32px));max-height:97dvh;padding:26
 @media(min-width:861px){.two.eq{grid-template-columns:1fr}}
 .ceil{margin-top:18px;padding-top:14px;border-top:1px solid color-mix(in srgb,var(--hi) 20%,transparent);font-size:15px}.ceil>i{display:block;height:6px;margin-block:7px 6px;border-radius:3px;background:color-mix(in srgb,var(--hi) 18%,transparent);overflow:hidden}.ceil u{display:block;height:100%;background:var(--bar)}.ceil.near u{background:var(--now)}
 .gap{display:grid;gap:4px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.fe{display:block;color:var(--acc);font-size:14px;line-height:1.35}.fe:empty{display:none}
+.row:has(.fe){align-items:start}

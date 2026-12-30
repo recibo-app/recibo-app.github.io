@@ -198,7 +198,7 @@ report(){rep.y??=years()[0];const D=repData(),by=rep.by,old_=rep.p=='x'?txt.year
  ${D.count?`<dl class="line"><div><dt>${txt.receipts}</dt><dd>${D.count}</dd></div><div><dt>${txt.averageReceipt}</dt><dd>${nis(Math.round(D.total/D.count))}</dd></div>${D.prev?`<div><dt>${txt.sameTimeIn} ${old_}</dt><dd>${nis(D.prev)} ${pct(D.total,D.prev)}</dd></div>`:''}</dl>
  ${by=='receipt'?paged('rep'+JSON.stringify(rep),D.docs,l=>lst(l,'')):`<div class="mix" aria-hidden="true">${D.g.filter(g=>g.v>0).map(g=>`<i style="flex-grow:${g.v};background:${hue(by,g.k)}"></i>`).join('')}</div><div class="rows">${D.g.map(g=>`<button class="gr" data-a="drill" data-i="${g.k}" style="--g:${hue(by,g.k)}"><span class="gn cut">${esc(g.n)}</span><span class="gb"><i style="width:${g.v/mx*100}%"></i>${g.p?`<u style="inset-inline-start:${g.p/mx*100}%"></u>`:''}</span><span class="gc mut">${g.c} ${txt.receipts}, ${Math.round(g.v/D.total*100)}%</span><b>${nis(g.v)}</b>${D.prev?`<span class="gp mut">${g.p?pct(g.v,g.p):''}</span>`:''}</button>`).join('')}</div>${D.prev?`<p class="mut key"><u></u>${old_}</p>`:''}`}
  <div class="take"><button class="main" data-a="rpdf">${txt.download} PDF</button><button data-a="csv">${txt.download} CSV</button>${by=='receipt'?'':`<label class="chk"><input type="checkbox" id="r-list"${rep.list?' checked':''}>${txt.withList}</label>`}</div>`:`<p class="mut">${txt.nothingHere}</p>`}</section></div></div>`},
-details(){const m=S.me,bad=missing(),f=(k,l,t='text')=>`<label>${l}<input id="me-${k}" data-k="${k}" type="${t}"${NEED[k]?` required aria-invalid="${bad.includes(k)}"`:''}${k=='num'?' inputmode="numeric" maxlength="9"':''} value="${esc(m[k])}"></label>`,ck=(k,l)=>`<label class="chk"><input type="checkbox" id="me-${k}" data-k="${k}"${m[k]?' checked':''}>${l}</label>`;
+details(){const m=S.me,bad=missing(),f=(k,l,t='text')=>`<label>${l}<input id="me-${k}" data-k="${k}" type="${t}"${NEED[k]?` required aria-invalid="${bad.includes(k)}"`:''}${k=='num'?' inputmode="numeric" maxlength="9"':k=='addr'?` placeholder="${txt.addressExample}"`:''} value="${esc(m[k])}">${m[k]&&bad.includes(k)?`<span class="fe" id="me-${k}-e">${CHECK[k](String(m[k]).trim())}</span>`:''}</label>`,ck=(k,l)=>`<label class="chk"><input type="checkbox" id="me-${k}" data-k="${k}"${m[k]?' checked':''}>${l}</label>`;
 const ta=(k,l,r)=>`<label>${l}<textarea id="me-${k}" data-k="${k}" rows="${r}">${esc(m[k])}</textarea></label>`;
  return`<div class="page"><h1>${txt.myDetails}</h1><h2>${txt.interfaceTheme}</h2><div class="themes">${Object.entries(THEMES).map(([k,[h,c,n]])=>`<button data-a="theme" data-i="${k}" aria-pressed="${theme()==k}"><i style="background:${h}">${[18,32,24,40].map((y,x)=>`<u style="height:${y}px;background:${x==3?n:c}"></u>`).join('')}</i>${txt.themes[k]}</button>`).join('')}</div><div class="grid"><div class="st"><h2>${txt.business}</h2>${missing().length?`<p class="mut" id="dhint">${txt.detailsHint}</p>`:''}${f('name',txt.businessName)}${f('num',txt.taxId)}${f('phone',txt.phone,'tel')}${f('mail',txt.email,'email')}${f('addr',txt.address)}<h2 style="margin-top:12px">${txt.bankDetails}</h2><p class="mut">${txt.payDetailsHint}</p>${payFields()}
  <h2 style="margin-top:12px">${txt.numbering}</h2><div class="row"><label style="flex:1">${txt.nextReceipt}<input id="num-r" type="number" inputmode="numeric" min="1" step="1" value="${m.numr??next('r')}"${locked('r')}></label><label style="flex:1">${txt.nextInvoice}<input id="num-d" type="number" inputmode="numeric" min="1" step="1" value="${m.numd??next('d')}"${locked('d')}></label></div><p class="mut">${txt.numberingHint}${S.me.test?' '+txt.numberingBeta:''}</p></div>
@@ -267,13 +267,27 @@ document.addEventListener('keydown',e=>{const x=isCb(e.target);if(!x)return;cons
  if(e.key=='ArrowDown'||e.key=='ArrowUp'){e.preventDefault();if(b.hidden)return openList(x,'');if(!o.length)return;const n=(i+(e.key=='ArrowDown'?1:i<0?0:-1)+o.length)%o.length;o.forEach((x,k)=>x.ariaSelected=String(k==n));o[n].scrollIntoView({block:'nearest'});e.target.setAttribute('aria-activedescendant',o[n].id)}
  else if(e.key=='Enter'&&!b.hidden){e.preventDefault();if(i>=0)A.pick(o[i].dataset.i,o[i])}else if(e.key=='Escape'&&!b.hidden){e.preventDefault();e.stopPropagation();closeList(x)}});
 const locked=t=>!S.me.test&&S.docs.some(d=>d.t==t&&!d.imp)?' disabled':'';
-const NEED={name:v=>v,num:v=>/^\d{9}$/.test(v),phone:v=>v,mail:v=>/^\S+@\S+\.\S+$/.test(v),addr:v=>v}; // the server checks this too
+/* Field checks: each returns the message to show, or nothing when the value makes sense */
+const idOk=v=>[...v].reduce((s,c,i)=>{const n=c*(i%2+1);return s+(n>9?n-9:n)},0)%10==0&&(S.me.test||+v>0); // the official check digit; all zeros only in a test business
+const digits=v=>v.replace(/[\s().-]/g,'').replace(/^(\+|00)972/,'0');
+const mailOk=v=>/^[^\s@,;]+@[^\s@,;]+\.[a-z]{2,}$/i.test(v),mobile=v=>/^05\d{8}$/.test(digits(v))?'':txt.badMobile;
+const CHECK={name:v=>/\p{L}.*\p{L}/u.test(v)?'':txt.badName,num:v=>!/^\d{9}$/.test(v)?txt.badTaxLength:idOk(v)?'':txt.badTaxDigit,
+ phone:v=>/^(0[57]\d{8}|0[23489]\d{7}|1[578]00\d{6}|\*\d{4})$/.test(digits(v))?'':txt.badPhone,mail:v=>mailOk(v)?'':txt.badMail,addr:v=>v.split(/[\s,]+/).filter(w=>/\p{L}/u.test(w)).length>1&&v.match(/\p{L}/gu).length>4?'':txt.badAddress,
+ branch:v=>/^\d{1,3}$/.test(v)?'':txt.badBranch,account:v=>/^\d{4,10}$/.test(v.replace(/[-\/\s]/g,''))?'':txt.badAccount,bit:mobile,paybox:mobile,
+ cphone:v=>/^\+?\d{9,15}$/.test(digits(v))?'':txt.badPhone,cmail:v=>v.split(',').every(x=>mailOk(x.trim()))?'':txt.badMail};
+const checkKey=t=>{const m=/^(me|mf|pf|mp|c)-(\w+)$/.exec(t.id||''),k=m&&(m[1]=='c'?'c':'')+m[2];return CHECK[k]?k:null};
+const mark=(t,msg)=>{let e=t.parentElement.querySelector('.fe');if(!e){if(!msg)return t.setAttribute('aria-invalid',false);e=document.createElement('span');e.className='fe';e.id=t.id+'-e';t.after(e);t.setAttribute('aria-describedby',e.id)}e.textContent=msg;t.setAttribute('aria-invalid',!!msg)};
+const check=t=>{const k=checkKey(t),v=t.value.trim(),msg=k&&v?CHECK[k](v):'';if(k)mark(t,msg);return!msg};
+/* Checks the given fields, shows what is wrong next to each and stops there */
+const allGood=ids=>{const bad=ids.map(i=>$('#'+i)).filter(t=>t&&!check(t));if(!bad.length)return true;bad[0].focus();toast(txt.fixFields);return false};
+document.addEventListener('focusout',e=>{const t=e.target;if(!checkKey(t))return;if(/^(me|pf)-/.test(t.id)||e.relatedTarget?.matches('input,select,textarea')){check(t);if(!t.value.trim()&&NEED[t.dataset.k])t.setAttribute('aria-invalid',true)}}); // in a dialog the button must not move under the finger
+const NEED=Object.fromEntries(['name','num','phone','mail','addr'].map(k=>[k,v=>v&&!CHECK[k](v)]));
 const missing=()=>Object.keys(NEED).filter(k=>!NEED[k](String(S.me[k]||'').trim()));
 /* Missing details never block writing a document; they are asked for in place, just before issuing */
 const LABEL={name:txt.businessName,num:txt.taxId,phone:txt.phone,mail:txt.email,addr:txt.address};
 const ready=t=>{const k=missing(),pay=t=='d'&&!S.me.bank;if(!k.length&&!pay)return true;
- dlg(`<form id="mf" class="st"><h2>${txt.missingTitle}</h2><p class="mut">${txt.missingHint}</p>${k.map(k=>`<label>${LABEL[k]}<input id="mf-${k}" required value="${esc(S.me[k])}"${k=='num'?' inputmode="numeric" maxlength="9" pattern="[0-9]{9}" title="'+txt.nineDigits+'"':k=='mail'?' type="email"':''}></label>`).join('')}${pay?`<h2>${txt.bankDetails}</h2>${payFields('mp')}`:''}<button class="main">${txt.saveAndContinue}</button><button type="button" data-a="edit">${txt.backToEdit}</button></form>`,1);return false};
-const fillMissing=async b=>{const o={};for(const k of missing())o[k]=$('#mf-'+k).value.trim();
+ dlg(`<form id="mf" class="st"><h2>${txt.missingTitle}</h2><p class="mut">${txt.missingHint}</p>${k.map(k=>`<label>${LABEL[k]}<input id="mf-${k}" required value="${esc(S.me[k])}"${k=='num'?' inputmode="numeric" maxlength="9"':k=='mail'?' type="email"':''}></label>`).join('')}${pay?`<h2>${txt.bankDetails}</h2>${payFields('mp')}`:''}<button class="main">${txt.saveAndContinue}</button><button type="button" data-a="edit">${txt.backToEdit}</button></form>`,1);return false};
+const fillMissing=async b=>{if(!allGood([...missing().map(k=>'mf-'+k),...PF.map(k=>'mp-'+k)]))return;const o={};for(const k of missing())o[k]=$('#mf-'+k).value.trim();
  if($('#mp-bank')){const pf=readPay('mp');try{if(!payLine(pf).line)return toast(txt.errPayDetails)}catch{return}o.pf=pf}
  edit(o);if(missing().length){discard();return toast(txt.errDetails)}
  await saveThen(()=>previewDraft(),b);if(orig&&!$('#rf'))discard()};
@@ -327,6 +341,7 @@ const edit=o=>{orig||={...S.me};Object.assign(S.me,o);Object.assign(pend,o);bar(
 const set=o=>{edit(o);render()};
 const discard=()=>{if(orig)S.me=orig;orig=null;pend={}};
 const save=async()=>{
+ if($('#me-num')&&!allGood([...Object.keys(pend).filter(k=>NEED[k]).map(k=>'me-'+k),...(pend.pf?PF.map(k=>'pf-'+k):[])]))throw QUIET;
  if('name' in pend&&!pend.name.trim())throw toast(txt.nameRequired),QUIET;
  if('days' in pend&&!(+pend.days>=1&&+pend.days<=365))throw toast(txt.daysRange),QUIET;
  const pay=pend.pf&&payLine(pend.pf),done=(...k)=>k.forEach(k=>{orig[k]=S.me[k];delete pend[k]});
@@ -343,7 +358,9 @@ const guard=f=>{if(!orig)return f();after=f;dlg(`<div class="st"><h2>${txt.saveC
 addEventListener('beforeunload',e=>{if(orig)e.preventDefault()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!(e.detail>1&&b.dataset.a=='view'))A[b.dataset.a](b.dataset.i,b)});
 document.addEventListener('input',e=>{const t=e.target,k=t.dataset.k;
- if(k){const v=t.type=='checkbox'?t.checked:t.value;edit({[k]:v});$('#biz').textContent=S.me.name;if(NEED[k]){const m=missing();t.setAttribute('aria-invalid',m.includes(k));if(!m.length)$('#dhint')?.remove()}redraw()}
+ if(/^(me|mf)-num$|^(pf|mp)-branch$/.test(t.id)&&/\D/.test(t.value))t.value=t.value.replace(/\D/g,'');
+ if(!k&&checkKey(t)&&t.getAttribute('aria-invalid')=='true')check(t);
+ if(k){const v=t.type=='checkbox'?t.checked:t.value;edit({[k]:v});$('#biz').textContent=S.me.name;if(NEED[k]){const m=missing();if(t.getAttribute('aria-invalid')=='true'&&t.value.trim())check(t);if(!m.length)$('#dhint')?.remove()}redraw()}
  else if(t.id.startsWith('pf-'))edit({pf:readPay('pf')});
  else if(t.id=='num-r'||t.id=='num-d')edit({['num'+t.id.slice(4)]:t.value});
  else if(t.id=='r-q'){const p=t.selectionStart;rep.q=t.value;render();const n=$('#r-q');n.focus();n.setSelectionRange(p,p)}
@@ -366,6 +383,7 @@ const issue=b=>run(async()=>{const d=S.draft,mail=d.send&&!S.me.test;
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,b=f.querySelector('button.main');
  if(f.id=='nf'){S.draft=readDraft();if(!(S.draft.amt>0)||S.draft.disc>0&&S.draft.du=='p'&&!S.draft.pct||S.draft.du=='p'&&+S.draft.dv>=100)return toast(txt.errDiscount);if(!draw(document.createElement('canvas'),S.draft))return toast(txt.tooLong);previewDraft()}
  if(f.id=='xf')run(async()=>{await rpc('cancel_document',{p_document:f.dataset.i,p_reason:$('#x-why').value.trim()});await load();A.close();render();toast(txt.documentCancelled)},b);
+ if(f.id=='cf'){const o=f.dataset.i?cl(f.dataset.i):{};if(!allGood([['c-mail',o.mail],['c-phone',o.phone]].filter(([i,v])=>$('#'+i).value.trim()!=(v||'')).map(x=>x[0])))return}
  if(f.id=='cf')run(async()=>{const i=f.dataset.i,old=i&&cl(i),yes=$('#c-ok').checked,v={name:$('#c-name').value.trim(),email:$('#c-mail').value.trim(),phone:$('#c-phone').value.trim()};if(!old||old.ok!=yes)v.consent_at=yes?new Date().toISOString():null;
   ok(i?await sb.from('clients').update(v).eq('id',i).select('id').single():await sb.from('clients').insert({...v,business_id:S.me.id}).select('id').single());await load();A.close();render();toast(txt.clientSaved)},b);
  if(f.id=='mf')fillMissing(b);
