@@ -530,6 +530,25 @@ main {
   color: var(--hi);
   background: color-mix(in srgb, var(--hi) 16%, transparent);
 }
+.past {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--hi) 28%, transparent);
+  border-radius: var(--rb);
+  background: none;
+  color: var(--hm);
+  font-size: 14px;
+}
+.past[aria-pressed='true'] {
+  color: var(--hi);
+  background: color-mix(in srgb, var(--hi) 16%, transparent);
+}
+.past[aria-pressed='false'] u {
+  opacity: 0.55;
+}
 .chart {
   --lb: 27px;
   position: relative;

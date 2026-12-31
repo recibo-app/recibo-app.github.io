@@ -100,7 +100,8 @@ const versus = (now, p) => {
     `${nis(p.sum)} <span class="mut">\u2066${c > 0 ? '+' : ''}${c}%\u2069</span>`,
   );
 };
-const chart = (bars, on, past, ask, can) => {
+/* `had` is the year that can be compared with. Without data for it there is no button */
+const chart = (bars, on, past, had) => {
   let a = bars.map(b => b.v),
     z = past && bars.map(b => b.p || 0);
   if (kind == 'cum') {
@@ -116,7 +117,7 @@ const chart = (bars, on, past, ask, can) => {
     line = (l, c) =>
       `<polyline class="${c}" points="${l.map((v, i) => `${((i + 0.5) / n) * 100},${100 - (Math.max(0, v) / mx) * 100}`).join(' ')}"/>`,
     two = bars.some(b => String(b.l).includes('<br>'));
-  return `<div class="cw"><div class="row sp ch"><span class="mut">${past ? `<u></u>${past.y}` : ''}${can ? `<button class="txt" data-a="compare">${compare ? txt.compareOff : txt.compareOn + can}</button>` : ask ? `<button class="txt" data-a="import">${txt.addYear} ${ask}</button>` : ''}</span><div class="kinds">${['bars', 'line', 'cum'].map(k => `<button class="ic" data-a="kind" data-i="${k}" aria-pressed="${k == kind}" aria-label="${txt.chartKinds[k]}" title="${txt.chartKinds[k]}">${ic('c' + k)}</button>`).join('')}</div></div>
+  return `<div class="cw"><div class="row sp ch">${had ? `<button class="past" data-a="compare" aria-pressed="${compare}" aria-label="${txt.compareWith}${had}" title="${compare ? txt.compareOff : txt.compareWith + had}"><u></u>${had}</button>` : '<span></span>'}<div class="kinds">${['bars', 'line', 'cum'].map(k => `<button class="ic" data-a="kind" data-i="${k}" aria-pressed="${k == kind}" aria-label="${txt.chartKinds[k]}" title="${txt.chartKinds[k]}">${ic('c' + k)}</button>`).join('')}</div></div>
  <div class="chart${n > 14 ? ' many' : ''}${kind == 'bars' ? '' : ' ln'}${two ? ' two' : ''}">${kind == 'bars' ? '' : `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${z ? line(z, 'pl') : ''}${line(a, 'nl')}</svg>`}${bars.map((b, i) => `<button data-a="month" data-i="${b.k}" class="${on(b) ? 'now' : ''}" aria-label="${b.n} ${nis(a[i])}${z ? `, ${past.y} ${nis(z[i])}` : ''}" title="${b.n} ${nis(a[i])}${z ? `, ${past.y} ${nis(z[i])}` : ''}"><span>${a[i] ? `\u2066${(a[i] / 1000).toFixed(1)}\u2069` : ''}</span><i style="height:${(Math.max(0, a[i]) / mx) * 72}%"></i>${z && kind == 'bars' && z[i] > 0 ? `<u style="bottom:calc(var(--lb) + ${(z[i] / mx) * 72}%)"></u>` : ''}<span>${b.l}</span></button>`).join('')}</div></div>`;
 };
 const byClient = a => {
