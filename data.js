@@ -18,6 +18,8 @@ const ME = {
   lst: 'logo_style',
   sign: 'signature_path',
   auto: 'mail_on_issue',
+  cc: 'mail_copy',
+  cto: 'mail_copy_to',
   rem: 'mail_reminders',
   days: 'reminder_days',
   subj: 'mail_subject',

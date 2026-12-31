@@ -25,7 +25,7 @@ const save = async () => {
     $('#me-num') &&
     !allGood([
       ...Object.keys(pend)
-        .filter(k => NEED[k])
+        .filter(k => NEED[k] || k == 'cto')
         .map(k => 'me-' + k),
       ...(pend.pf ? PF.map(k => 'pf-' + k) : []),
     ])

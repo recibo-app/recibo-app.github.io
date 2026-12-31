@@ -19,6 +19,7 @@ const CHECK = {
   num: v => (!/^\d{9}$/.test(v) ? txt.badTaxLength : idOk(v) ? '' : txt.badTaxDigit),
   phone: v => (/^(0[57]\d{8}|0[23489]\d{7}|1[578]00\d{6}|\*\d{4})$/.test(digits(v)) ? '' : txt.badPhone),
   mail: v => (mailOk(v) ? '' : txt.badMail),
+  cto: v => (mailOk(v) ? '' : txt.badMail),
   addr: v =>
     v.split(/[\s,]+/).filter(w => /\p{L}/u.test(w)).length > 1 && v.match(/\p{L}/gu).length > 4 ? '' : txt.badAddress,
   branch: v => (/^\d{1,3}$/.test(v) ? '' : txt.badBranch),

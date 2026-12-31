@@ -16,6 +16,7 @@ document.addEventListener('input', e => {
   if (k) {
     const v = t.type == 'checkbox' ? t.checked : t.value;
     edit({ [k]: v });
+    if (k == 'cc') $('#ccto').hidden = !v;
     $('#biz').textContent = S.me.name;
     if (NEED[k]) {
       const m = missing();
