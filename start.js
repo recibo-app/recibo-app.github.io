@@ -1,6 +1,21 @@
 'use strict';
 /* Signing in, and starting the site */
 
+/* The logo while something loads: one full turn of the coin at least, then it fades. It never blocks a click */
+const SPLASH_TIME = 1200;
+let splashSince = 0,
+  splashTimer;
+const splash = on => {
+  clearTimeout(splashTimer);
+  const box = $('#splash');
+  if (!on) {
+    splashTimer = setTimeout(() => box.classList.add('out'), SPLASH_TIME - (performance.now() - splashSince));
+  } else if (box.classList.contains('out')) {
+    box.classList.remove('out');
+    splashSince = performance.now();
+  }
+};
+
 /* Sign-in */
 const START = RECIBO.emailCode ? 'mail' : 'pw'; // email codes stay off until the mail server is set up
 let G = { step: START, mail: '' };
@@ -8,14 +23,15 @@ const gate = (err = '') => {
   $('#app').hidden = true;
   const g = $('#gate');
   g.hidden = false;
+  splash(G.step == 'wait');
   const back = '<button type="button" class="txt" data-a="gback">' + txt.otherEmail + '</button>';
-  g.innerHTML = `<form id="gf"><h1>recibo</h1>${
+  g.innerHTML = `<form id="gf"><div class="brand"><img src="icon.svg" width="64" height="64" alt=""><h1>recibo</h1></div>${
     {
       mail: `<label>${txt.email}<input id="mail" type="email" autocomplete="username" required value="${esc(G.mail)}"></label><button class="main">${txt.sendCode}</button><button type="button" data-a="gpw">${txt.signInWithPassword}</button>`,
       code: `<p>${txt.codeSentTo} <bdi>${esc(G.mail)}</bdi></p><label>${txt.code}<input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required></label><button class="main">${txt.signIn}</button>${back}`,
       pw: `<label>${txt.email}<input id="mail" type="email" autocomplete="username" required value="${esc(G.mail)}"></label><label>${txt.password}<input id="pw" type="password" autocomplete="current-password" required></label><button class="main">${txt.signIn}</button>${RECIBO.emailCode ? `<button type="button" class="txt" data-a="gback">${txt.signInWithCode}</button>` : ''}`,
       name: `<p>${txt.askBusinessName}</p><label>${txt.businessName}<input id="bname" required maxlength="120"></label><button class="main">${txt.continue}</button><button type="button" class="txt" data-a="logout">${txt.signOut}</button>`,
-      wait: '<p class="mut">' + txt.loading + '</p>',
+      wait: `<p role="status" aria-label="${txt.loading}"></p>`,
     }[G.step]
   }<div class="err" role="alert">${esc(err)}</div></form>`;
   g.querySelector('input:not([value]),input')?.focus();
@@ -92,6 +108,7 @@ const enter = async () => {
   $('#app').hidden = false;
   yr = years()[0];
   render();
+  splash(false);
 };
 let uid = null;
 sb.auth.onAuthStateChange((ev, s) => {
@@ -127,7 +144,7 @@ docFonts()
   .catch(() => {});
 $('#nav').setAttribute('aria-label', txt.mainMenu);
 $('#beta').textContent = txt.betaBanner;
-$('#foot').textContent = `recibo - ${txt.whatItIs} · ${txt.version} ${VERSION}`;
+$('#foot').textContent = `recibo – ${txt.whatItIs} · ${txt.version} ${VERSION}`;
 $('#gear').innerHTML = ic('gear');
 $('#gear').setAttribute('aria-label', txt.myDetails);
 $('#gear').title = txt.myDetails;

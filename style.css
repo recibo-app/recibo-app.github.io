@@ -1124,6 +1124,97 @@ dialog::backdrop {
   place-items: center;
   padding: 24px;
 }
+/* The logo while something loads */
+#splash {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  pointer-events: none;
+  transition:
+    opacity 0.45s ease-in-out,
+    visibility 0s;
+}
+#splash.out {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.45s ease-in-out,
+    visibility 0s 0.45s;
+}
+#splash svg {
+  width: 168px;
+  height: 168px;
+  animation: arrive 0.4s ease-out;
+}
+#splash.out * {
+  animation-play-state: paused;
+}
+#splash .orbit {
+  transform-origin: 60px 60px;
+  animation: turn 1.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+/* turns back as it goes around, so the sign stays upright */
+#splash .coin {
+  transform-origin: 60px 10px;
+  animation: turn 1.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite reverse;
+}
+#splash .coin circle {
+  fill: #ffcb2e;
+}
+#splash .coin text {
+  font:
+    600 11px var(--font),
+    Heebo,
+    Arial,
+    sans-serif;
+  fill: #0b4654;
+  text-anchor: middle;
+}
+#splash .b {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: rise 0.6s ease-in-out infinite alternate;
+}
+#splash .b:nth-of-type(3) {
+  animation-delay: -0.2s;
+}
+#splash .b:nth-of-type(4) {
+  animation-delay: -0.4s;
+}
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes rise {
+  from {
+    transform: scaleY(0.45);
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+.brand {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.brand img,
+.logo img {
+  display: block;
+}
+.logo {
+  flex: none;
+  margin-inline-end: 4px;
+  border-radius: 9px;
+}
 .gate form {
   width: min(340px, 100%);
   display: grid;
