@@ -1,6 +1,8 @@
 'use strict';
 /* Small helpers: text, colours, dates, money */
 
+/* The number after ?v= in index.html, so the page always tells which version the browser really runs */
+const VERSION = new URL(document.currentScript.src).searchParams.get('v');
 const txt = window.TEXT;
 /* Interface theme: kept in this browser only */
 const THEMES = {

@@ -31,8 +31,7 @@ const R = {
     }
     const had = S.hp != 'all' && ms.length <= 24 ? pastYear(f, t) : null,
       past = compare ? had : null;
-    if (past && ms.length > 1)
-      bars.forEach(b => (b.p = sum(past.docs.filter(d => d.date.startsWith(shift(b.k, -12))))));
+    if (had && ms.length > 1) bars.forEach(b => (b.p = sum(had.docs.filter(d => d.date.startsWith(shift(b.k, -12))))));
     const all = months(`${Math.min(...years())}-01`, now)
       .reverse()
       .map(m => [m, M[+m.slice(5) - 1] + ' ' + m.slice(0, 4)]);
@@ -43,7 +42,7 @@ const R = {
       mo = m => nis(sum(inc().filter(d => d.date.startsWith(m))));
     return `${S.me.test && !S.docs.length && !S.clients.length ? `<div class="row sp wr demo"><span>${txt.demoOffer}</span><button data-a="demo">${txt.demoFill}</button></div>` : ''}${lackBox()}<div class="hero"><div><h1>${txt.income}</h1><div class="per"><select id="hp" aria-label="${txt.period}">${opt([['ytd', txt.yearToDate], ['cur', txt.thisMonth], ['prev', txt.lastMonth], ['m3', '3 ' + txt.lastMonths], ['m6', '6 ' + txt.lastMonths], ['m12', '12 ' + txt.lastMonths], ...years().map(y => ['y' + y, txt.yearOf + ' ' + y]), ['all', txt.allTime], ['x', txt.pickMonths]], S.hp)}</select>${S.hp == 'x' ? `<span><select id="hf" aria-label="${txt.fromMonth}">${opt(all, f)}</select>${txt.until}<select id="ht" aria-label="${txt.toMonth}">${opt(all, t)}</select></span>` : ''}</div>
  <div class="big">${nis(sum(a))}</div><p class="mut">${a.length} ${txt.receipts}</p>
- <dl class="facts">${ms.length > 1 ? fact(txt.averagePerMonth, nis(Math.round(sum(a) / ms.length))) : ''}${fact(txt.thisMonth, mo(now))}${fact(txt.lastMonth, mo(shift(now, -1)))}${fact(txt.openCharges, nis(owed(o)))}${past ? versus(sum(a), past) : ''}</dl>${ceiling()}</div>
+ <dl class="facts">${ms.length > 1 ? fact(txt.averagePerMonth, nis(Math.round(sum(a) / ms.length))) : ''}${fact(txt.thisMonth, mo(now))}${fact(txt.lastMonth, mo(shift(now, -1)))}${fact(txt.openCharges, nis(owed(o)))}${had ? versus(sum(a), had, !past) : ''}</dl>${ceiling()}</div>
  ${a.length ? chart(bars, b => b.k == now && ms.length > 1, ms.length > 1 ? past : null, had?.y) : '<p class="mut" style="margin-block:30px">' + txt.noReceiptsInPeriod + '</p>'}</div>
  <div class="cols"><section>${hd(txt.recentReceipts, `<button class="txt" data-a="allr">${txt.allReceipts}</button>`)}${lst(last, txt.noReceiptsInPeriod)}</section>
  <div><section>${hd(txt.openCharges, `<span>${nis(owed(o))}</span>`)}${lst(o.slice(0, 5), txt.noOpenCharges)}</section>${S.drafts.length ? `<section>${hd(txt.drafts)}${draftList(S.drafts.slice(0, 3))}</section>` : ''}${top.length ? `<section>${hd(txt.topClients)}${tops(top)}</section>` : ''}</div></div>`;

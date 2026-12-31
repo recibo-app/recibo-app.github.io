@@ -127,6 +127,7 @@ docFonts()
   .catch(() => {});
 $('#nav').setAttribute('aria-label', txt.mainMenu);
 $('#beta').textContent = txt.betaBanner;
+$('#foot').textContent = `recibo - ${txt.whatItIs} · ${txt.version} ${VERSION}`;
 $('#gear').innerHTML = ic('gear');
 $('#gear').setAttribute('aria-label', txt.myDetails);
 $('#gear').title = txt.myDetails;

@@ -93,26 +93,30 @@ const pastYear = (f, t) => {
     docs = inc().filter(d => d.date >= a && d.date <= end);
   return sum(docs) > 0 ? { y, docs, sum: sum(docs) } : null;
 };
-const versus = (now, p) => {
+/* When the comparison is off the line keeps its place, so nothing moves */
+const versus = (now, p, off) => {
   const c = Math.round((now / p.sum - 1) * 100);
-  return fact(
+  const line = fact(
     `${txt.sameTimeIn} ${p.y}`,
     `${nis(p.sum)} <span class="mut">\u2066${c > 0 ? '+' : ''}${c}%\u2069</span>`,
   );
+  return off ? line.replace('<div', '<div class="off"') : line;
 };
 /* `had` is the year that can be compared with. Without data for it there is no button */
 const chart = (bars, on, past, had) => {
   let a = bars.map(b => b.v),
-    z = past && bars.map(b => b.p || 0);
+    z = bars.map(b => b.p || 0); // the scale counts last year also when it is hidden, so the bars stay in place
   if (kind == 'cum') {
     const run = l => {
       let t = 0;
       return l.map(v => r2((t += v)));
     };
     a = run(a);
-    z = z && run(z);
+    z = run(z);
   }
-  const mx = Math.max(...a, ...(z || []), 1),
+  const top = Math.max(...a, ...z, 1);
+  z = past && z;
+  const mx = top,
     n = bars.length,
     line = (l, c) =>
       `<polyline class="${c}" points="${l.map((v, i) => `${((i + 0.5) / n) * 100},${100 - (Math.max(0, v) / mx) * 100}`).join(' ')}"/>`,
