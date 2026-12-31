@@ -51,7 +51,11 @@ const toDoc = d => ({
   notes: d.notes,
   foot: d.footer,
   imp: d.imported,
-  copied: !![d.document_originals].flat()[0],
+  mails: (d.document_mails || [])
+    .map(m => ({ to: m.recipient, st: m.state, at: m.at, kind: m.kind }))
+    .sort((a, b) => a.at.localeCompare(b.at)),
+  copied:
+    !![d.document_originals].flat()[0] || !!d.document_mails?.some(m => m.kind == 'original' && m.state != 'failed'),
   on: d.imported ? d.issue_date : israelDay(d.issued_at),
   cat: d.cancelled_at && israelDay(d.cancelled_at),
   why: d.cancel_reason,
@@ -85,7 +89,10 @@ const load = async () => {
   const [c, d, n, w] = await Promise.all([
     all(() => sb.from('clients').select('*').eq('archived', false).order('id')),
     all(() =>
-      sb.from('documents').select('*,document_payments(*),document_items(*),document_originals(at)').order('id'),
+      sb
+        .from('documents')
+        .select('*,document_payments(*),document_items(*),document_originals(at),document_mails(*)')
+        .order('id'),
     ),
     rpc('next_numbers', { p_business: S.me.id }),
     all(() => sb.from('drafts').select('*').order('updated_at', { ascending: false }).order('id')),
@@ -100,6 +107,13 @@ const say = e => {
   for (const [k, v] of [
     ['Failed to fetch', txt.errOffline],
     ['Load failed', txt.errOffline],
+    ['no answer', txt.mailNoAnswer],
+    ['file missing', txt.mailNoFile],
+    ['mail in progress', txt.mailInProgress],
+    ['too many mails', txt.mailTooMany],
+    ['client has no email', txt.noEmailNoSend],
+    ['client email is not valid', txt.mailBadAddress],
+    ['document is cancelled', txt.cancelledElsewhere],
     ['not live', txt.errNotLive],
     ['read only', txt.errImportedReadOnly],
     ['bad receipts', txt.importBad],

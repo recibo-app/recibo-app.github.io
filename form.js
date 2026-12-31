@@ -61,7 +61,7 @@ const readDraft = () => {
     disc = r2(du == 'p' ? (t == 'r' ? (sub * pct) / (100 - pct) : (sub * pct) / 100) : v);
   return {
     ...S.draft,
-    send: !!$('#n-send')?.checked,
+    post: $('#n-send') ? $('#n-send').checked : S.draft.post,
     dv,
     du,
     pct,
@@ -138,6 +138,11 @@ const sync = () => {
   S.draft.touched = true;
   S.draft.rid ||= crypto.randomUUID();
   remember();
+  const mb = $('#n-mail');
+  if (mb && mb.dataset.c != S.draft.c) {
+    mb.dataset.c = S.draft.c;
+    mb.innerHTML = mailTick(S.draft);
+  }
   const t = $('#tot');
   if (t) t.textContent = nis(S.draft.amt);
   const bi = $('#binfo');
@@ -180,7 +185,7 @@ const form = () => {
      : `<div><button type="button" class="txt" data-a="disc">${txt.addDiscount}</button></div>`
  }
  <label>${txt.notes}<textarea id="n-notes" rows="2">${esc(d.notes)}</textarea></label><label>${txt.footer}<textarea id="n-foot" rows="2">${esc(d.foot)}</textarea></label>
- ${!RECIBO.sendMail ? '' : S.me.test ? `<p class="mut">${txt.testNoMail}</p>` : `<label class="chk"><input type="checkbox" id="n-send"${(d.send ?? S.me.auto) ? ' checked' : ''}>${txt.emailToClient}</label>`}<div class="row wr"><button class="main">${r ? txt.issueReceipt : txt.issueInvoice}</button><button type="button" data-a="big">${txt.fullSize}</button><button type="button" data-a="keep">${txt.saveDraft}</button></div></div><canvas id="newcv" data-a="big" style="cursor:zoom-in" role="img" aria-label="${txt.documentPreview}"></canvas></div></form>`);
+ <div class="st" id="n-mail" data-c="${esc(d.c || '')}">${mailTick(d)}</div><div class="row wr"><button class="main">${r ? txt.issueReceipt : txt.issueInvoice}</button><button type="button" data-a="big">${txt.fullSize}</button><button type="button" data-a="keep">${txt.saveDraft}</button></div></div><canvas id="newcv" data-a="big" style="cursor:zoom-in" role="img" aria-label="${txt.documentPreview}"></canvas></div></form>`);
   $('#dlg').className = 'form-doc';
   redraw();
   $('#dlg').scrollTop = top;

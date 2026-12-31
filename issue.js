@@ -4,7 +4,7 @@
 /* A document is issued only from the full preview */
 const previewDraft = () => {
   bigDlg(
-    `<div class="st"><div class="row sp"><h2>${txt.approveTitle}</h2><button class="ic" data-a="close" aria-label="${txt.close}">${ic('x')}</button></div><p class="mut">${txt.previewHint}</p><div class="zoom" data-a="zoom"><canvas id="prevcv" role="img" aria-label="${txt.documentPreview}"></canvas></div><div class="bar row"><button class="main" data-a="issue">${txt.approve}</button><button data-a="edit">${txt.backToEdit}</button><button data-a="keep">${txt.saveDraft}</button></div></div>`,
+    `<div class="st"><div class="row sp"><h2>${txt.approveTitle}</h2><button class="ic" data-a="close" aria-label="${txt.close}">${ic('x')}</button></div><p class="mut">${txt.previewHint}</p>${willMail(S.draft) ? `<p class="mut">${txt.mailAfter} <bdi>${esc(cl(S.draft.c).mail)}</bdi>${S.me.test ? `. ${txt.testMail}` : ''}</p>` : ''}<div class="zoom" data-a="zoom"><canvas id="prevcv" role="img" aria-label="${txt.documentPreview}"></canvas></div><div class="bar row"><button class="main" data-a="issue">${txt.approve}</button><button data-a="edit">${txt.backToEdit}</button><button data-a="keep">${txt.saveDraft}</button></div></div>`,
   );
 };
 const keepDraft = b =>
@@ -34,9 +34,9 @@ const keepDraft = b =>
 const TICK =
   '<svg class="tick" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><path d="M15 24.5l6.5 6.5L34 18"/></svg>';
 /* After issuing: a short confirmation and what to do next, without showing the document again */
-const issued = (d, m) => {
+const issued = (d, m, mails) => {
   dlg(
-    `<div class="st done" data-i="${d.id}"><div class="row sp"><span></span><button class="ic" data-a="close" aria-label="${txt.close}">${ic('x')}</button></div>${TICK}<h2>${m}</h2><p class="mut">${esc(who(d).name)}, ${nis(d.amt)}</p><p class="whatnext">${txt.whatNext}</p><button class="main" data-a="pdf" data-i="${d.id}" autofocus>${txt.download} PDF</button><button data-a="wa" data-i="${d.id}">${txt.whatsapp}</button><button data-a="mail" data-i="${d.id}">${txt.sendEmail}</button></div>`,
+    `<div class="st done" data-i="${d.id}"><div class="row sp"><span></span><button class="ic" data-a="close" aria-label="${txt.close}">${ic('x')}</button></div>${TICK}<h2>${m}</h2><p class="mut">${esc(who(d).name)}, ${nis(d.amt)}</p><div data-mail="${d.id}" role="status"></div>${mails ? `<button data-a="mailgo" data-i="${d.id}" hidden>${txt.tryAgain}</button>` : ''}<p class="whatnext">${txt.whatNext}</p><button class="main" data-a="pdf" data-i="${d.id}" autofocus>${txt.download} PDF</button><button data-a="wa" data-i="${d.id}">${txt.whatsapp}</button>${mails ? '' : `<button data-a="mail" data-i="${d.id}">${txt.sendEmail}</button>`}</div>`,
     1,
   );
   TOAST.textContent = '';
@@ -49,7 +49,8 @@ const already = n =>
   );
 const issue = b =>
   run(async () => {
-    const d = S.draft;
+    const d = S.draft,
+      mails = willMail(d);
     d.rid ||= crypto.randomUUID(); // the same id on a retry never issues twice
     let x;
     try {
@@ -90,13 +91,16 @@ const issue = b =>
       await load();
     } catch (e) {
       console.error(e);
-      toast(`${TN[d.t]} ${x.number} ${d.t == 'r' ? txt.createdReceipt : txt.createdInvoice}. ${txt.refreshLater}`);
+      toast(
+        `${TN[d.t]} ${x.number} ${d.t == 'r' ? txt.createdReceipt : txt.createdInvoice}${mails ? `. ${txt.mailNotYet}` : ''}. ${txt.refreshLater}`,
+      );
       return;
     }
     yr = +x.issue_date.slice(0, 4);
     render();
     const n = S.docs.find(d => d.id == x.id),
       m = `${TN[n.t]} ${n.n} ${n.t == 'r' ? txt.issuedReceipt : txt.issuedInvoice}`;
-    issued(n, m);
-    keepNow({ ...n }, 'original', 'copy');
+    issued(n, m, mails);
+    const kept = keepNow({ ...n }, 'original', 'copy');
+    if (mails) kept.finally(() => mailOut(n));
   }, b);

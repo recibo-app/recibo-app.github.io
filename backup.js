@@ -66,7 +66,7 @@ const makeBackup = async step => {
     [businesses, clients, documents, drafts, audit_log] = await Promise.all([
       q('businesses'),
       q('clients'),
-      q('documents', '*,document_payments(*),document_items(*),document_originals(at)'),
+      q('documents', '*,document_payments(*),document_items(*),document_originals(at),document_mails(*)'),
       q('drafts'),
       q('audit_log'),
     ]);

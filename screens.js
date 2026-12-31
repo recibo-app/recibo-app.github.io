@@ -192,7 +192,7 @@ const R = {
         '',
       )}</div><div class="grid"><div class="st"><h2>${txt.business}</h2>${missing().length ? `<p class="mut" id="dhint">${txt.detailsHint}</p>` : ''}${f('name', txt.businessName)}${f('num', txt.taxId)}${f('phone', txt.phone, 'tel')}${f('mail', txt.email, 'email')}${f('addr', txt.address)}<h2 style="margin-top:12px">${txt.bankDetails}</h2><p class="mut">${txt.payDetailsHint}</p>${payFields()}
  <h2 style="margin-top:12px">${txt.numbering}</h2><div class="row"><label style="flex:1">${txt.nextReceipt}<input id="num-r" type="number" inputmode="numeric" min="1" step="1" value="${m.numr ?? next('r')}"${locked('r')}></label><label style="flex:1">${txt.nextInvoice}<input id="num-d" type="number" inputmode="numeric" min="1" step="1" value="${m.numd ?? next('d')}"${locked('d')}></label></div><p class="mut">${txt.numberingHint}${S.me.test ? ' ' + txt.numberingBeta : ''}</p></div>
- <div class="st"><h2>${txt.emails}</h2>${RECIBO.sendMail ? ck('auto', txt.emailOnIssue) + ck('rem', txt.emailReminders) + f('days', txt.reminderDays, 'number') : `<p class="mut">${txt.mailOff}</p>`}${f('subj', txt.emailSubject)}${ta('body', txt.emailBody, 7)}<div><p class="mut">${txt.variablesHint}</p><div class="vars">${Object.values(
+ <div class="st"><h2>${txt.emails}</h2>${RECIBO.sendMail ? ck('auto', txt.emailOnIssue) + (RECIBO.mailReminders ? ck('rem', txt.emailReminders) + f('days', txt.reminderDays, 'number') : '') : `<p class="mut">${txt.mailOff}</p>`}${f('subj', txt.emailSubject)}${ta('body', txt.emailBody, 7)}<div><p class="mut">${txt.variablesHint}</p><div class="vars">${Object.values(
    txt.placeholders,
  )
    .map(v => `<button data-a="addvar" data-i="${v}">${v.slice(1, -1)}</button>`)
@@ -270,11 +270,4 @@ const bigDlg = h => {
   dlg(h);
   $('#dlg').className = 'big-doc';
   redraw();
-};
-const mailDlg = (d, msg) => {
-  const c = cl(d.c);
-  dlg(
-    `<div class="st"><h2>${msg || txt.emailWillLook}</h2><p class="mut">${S.me.test ? txt.testNoMail + ' ' : ''}${txt.emailNotConnected}PDF ${txt.andSendIt}</p><div><b>${txt.emailTo}</b> <bdi>${esc(d.id ? c.mail || txt.noClientEmail : 'client@example.com')}</bdi></div><div><b>${txt.emailSubjectLabel}</b> ${esc(fill(S.me.subj || SUBJ, d))}</div><div class="mail">${esc(fill(S.me.body || BODY, d))}</div><div class="row">${d.id ? `<button class="main" data-a="pdf" data-i="${d.id}">${txt.download} PDF</button>` : ''}<button data-a="close">${txt.close}</button></div></div>`,
-    1,
-  );
 };
