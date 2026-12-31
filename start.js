@@ -25,7 +25,7 @@ const gate = (err = '') => {
   g.hidden = false;
   splash(G.step == 'wait');
   const back = '<button type="button" class="txt" data-a="gback">' + txt.otherEmail + '</button>';
-  g.innerHTML = `<form id="gf"><div class="brand"><img src="icon.svg" width="64" height="64" alt=""><h1>recibo</h1></div>${
+  g.innerHTML = `<form id="gf"><div class="brand"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg><h1>recibo</h1></div>${
     {
       mail: `<label>${txt.email}<input id="mail" type="email" autocomplete="username" required value="${esc(G.mail)}"></label><button class="main">${txt.sendCode}</button><button type="button" data-a="gpw">${txt.signInWithPassword}</button>`,
       code: `<p>${txt.codeSentTo} <bdi>${esc(G.mail)}</bdi></p><label>${txt.code}<input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required></label><button class="main">${txt.signIn}</button>${back}`,

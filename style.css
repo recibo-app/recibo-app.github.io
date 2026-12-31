@@ -1186,10 +1186,10 @@ dialog::backdrop {
   transform-origin: 50% 100%;
   animation: rise 0.6s ease-in-out infinite alternate;
 }
-#splash .b:nth-of-type(3) {
+#splash .b:nth-of-type(2) {
   animation-delay: -0.2s;
 }
-#splash .b:nth-of-type(4) {
+#splash .b:nth-of-type(3) {
   animation-delay: -0.4s;
 }
 @keyframes turn {
@@ -1214,9 +1214,25 @@ dialog::backdrop {
   gap: 10px;
   margin-bottom: 8px;
 }
-.brand img,
-.logo img {
+/* The logo inside the site: the receipt alone, dark on a light page and white on a dark one. The phone and the browser tab
+   use icon.svg, which brings its own background */
+.m1 {
+  fill: light-dark(#0b4654, #fff);
+}
+.m2 {
+  fill: light-dark(#5fb8c4, #2f97a6);
+}
+.m3 {
+  fill: #ff6a50;
+}
+.mark {
   display: block;
+  width: 27px;
+  height: 36px;
+}
+.brand .mark {
+  width: 51px;
+  height: 68px;
 }
 .logo {
   flex: none;
