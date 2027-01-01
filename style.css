@@ -585,7 +585,7 @@ main {
   direction: ltr;
   align-self: end;
 }
-.chart.two {
+.chart.tall {
   --lb: 46px;
 }
 .chart button {
