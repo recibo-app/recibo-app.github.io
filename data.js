@@ -70,7 +70,15 @@ const toDoc = d => ({
   }),
   biz: d.imported ? null : toMe(d.business_snapshot),
   cs: { name: d.client_snapshot.name, phone: d.client_snapshot.phone || '' },
-  pays: d.document_payments.sort(byLine).map(p => ({ m: p.method, date: p.paid_on, amt: +p.amount })),
+  pays: d.document_payments.sort(byLine).map(p => ({
+    m: p.method,
+    date: p.paid_on,
+    amt: +p.amount,
+    no: p.check_number,
+    bank: p.bank,
+    br: p.branch,
+    acc: p.account,
+  })),
   items: d.document_items.sort(byLine).map(p => ({ name: p.name, qty: +p.quantity, price: +p.unit_price })),
 });
 const toClient = c => ({ id: c.id, name: c.name, mail: c.email, phone: c.phone, ok: !!c.consent_at });
@@ -135,6 +143,7 @@ const say = e => {
     ['import date is in the future', txt.importFuture],
     ['document date is before', txt.errDateOrder],
     ['payment date is after', txt.errPaidLater],
+    ['check details', txt.errCheckDetails],
     ['due date is before', txt.errDueEarly],
   ])
     if (m.includes(k)) return v;

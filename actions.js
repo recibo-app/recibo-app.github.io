@@ -151,7 +151,7 @@ const A = {
         notes: d.notes || '',
         foot: d.foot || '',
         amt: d.amt,
-        pays: d.pays.length ? d.pays.map(p => ({ ...p, date: today() })) : b.pays,
+        pays: d.pays.length ? d.pays.map(p => ({ m: p.m, amt: p.amt, date: today() })) : b.pays,
         items: d.items.length ? d.items.map(p => ({ ...p })) : b.items,
         dv: d.disc > 0 ? d.pct || d.disc : '',
         du: d.disc > 0 && d.pct ? 'p' : 'n',

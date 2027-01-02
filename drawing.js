@@ -3,6 +3,17 @@
 
 /* A real document keeps the business details and design it was issued with. A test one follows the current settings, so designs can be tried */
 const look = d => (d.biz && !(d.biz.test && S.me.test) ? d.biz : S.me);
+const checkLine = p => {
+  const b = txt.banks.find(([c]) => c == p.bank && c != 'other');
+  return [
+    `${txt.numberShort} ${p.no}`,
+    p.bank && p.bank != 'other' && `${txt.bankName} ${b ? `${b[1]} (${b[0]})` : p.bank}`,
+    p.br && `${txt.branch} ${p.br}`,
+    p.acc && `${txt.account} ${p.acc}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
+};
 /* The document itself: one drawing serves both the preview and the PDF */
 const draw = (cv, d) => {
   const W = 1240,
@@ -228,7 +239,15 @@ const draw = (cv, d) => {
     TW = side ? 380 : 430,
     th = Math.max(cut + 104, how.length ? how.length * 32 + 44 : 0),
     nh = Math.max(notes.length ? notes.length * 33 + 36 : 0, mine ? 172 : 0),
-    pitch = Math.min(58, (end - y - 52 - 26 - th - nh - 20) / Math.max(1, list.length));
+    tall = p => (r && p.m == 'check' && p.no ? 1.46 : 1), // a check has a second line
+    pitch = Math.min(
+      58,
+      (end - y - 52 - 26 - th - nh - 20) /
+        Math.max(
+          1,
+          list.reduce((a, p) => a + tall(p), 0),
+        ),
+    );
   const Q = L + (R - L) * 0.47,
     PR = L + (R - L) * 0.25,
     head = r
@@ -250,15 +269,16 @@ const draw = (cv, d) => {
     const b = y + pitch * 0.5 + 9;
     if (r) {
       T(PM[p.m][1], R - 18, b, 25);
-      T(p.date ? dt(p.date) : '', L + (R - L) * 0.56, b, 25);
+      T(p.date ? (p.m == 'check' ? txt.dueShort + ' ' : '') + dt(p.date) : '', L + (R - L) * 0.56, b, 25);
       T(nis(p.amt || 0), L + 18, b, 25, 500, INK, 'left', 300);
+      if (tall(p) > 1) T(checkLine(p), R - 18, b + pitch * 0.57, 21, 400, MUT, 'right', R - L - 36);
     } else {
       T(p.name || txt.details, R - 18, b, 25, 400, INK, 'right', R - Q - 70);
       T(String(p.qty), Q, b, 25, 400, INK, 'center');
       T(nis(p.price || 0), PR, b, 25, 400, INK, 'left', Q - PR - 40);
       T(nis(r2(p.qty * p.price)), L + 18, b, 25, 500, INK, 'left', PR - L - 36);
     }
-    y += pitch;
+    y += pitch * tall(p);
     rule(y - 1);
   });
   /* the sum, and for an invoice how to pay it */

@@ -14,6 +14,7 @@ const checkDates = () => {
     late = [];
   n.setCustomValidity(v > today() ? txt.errDateFuture : v < l ? `${txt.errDateOrder} (${dt(l)})` : '');
   document.querySelectorAll('.pay:not(.itm)').forEach(e => {
+    checkMethod(e);
     const p = e.querySelector('[data-p=date]'),
       check = e.querySelector('[data-p=m]').value == 'check';
     p.setCustomValidity(!check && p.value > v ? txt.errPaidLater : '');
@@ -33,11 +34,36 @@ const plus = n => {
 const money = (k, v, l) =>
     `<label class="mny">${l}<span><input data-p="${k}" type="number" inputmode="decimal" min="0.01" step="0.01" required placeholder="0" value="${esc(v || '')}"><b aria-hidden="true">\u20aa</b></span></label>`,
   del = `<button type="button" class="ic" data-a="delpay" aria-label="${txt.removeRow}">${ic('x')}</button>`;
+/* Details of a check. Switched off for other methods, so they neither block the form nor travel with it */
+const checkRow = p => {
+  const on = p.m == 'check',
+    known = txt.banks.some(([c]) => c == p.bank),
+    i = (k, l, v, n) =>
+      `<label>${l}<input data-p="${k}" inputmode="numeric" autocomplete="off" required maxlength="${n}" value="${esc(v || '')}"></label>`;
+  return `<fieldset class="chq"${on ? '' : ' hidden disabled'}>${i('no', txt.checkNumber, p.no, 10)}<label>${txt.bankName}<select data-p="bank" required>${opt([['', ''], ...txt.banks.map(([c, l]) => [c, c == 'other' ? l : `${l} (${c})`])], p.bank && !known ? 'other' : p.bank || '')}</select></label><label class="obk"${p.bank && !known ? '' : ' hidden'}>${txt.bankNumber}<input data-p="obank" inputmode="numeric" maxlength="3" value="${esc(p.bank && !known ? p.bank : '')}"></label>${i('br', txt.branch, p.br, 3)}${i('acc', txt.account, p.acc, 10)}</fieldset>`;
+};
+const readCheck = r => {
+  const g = k => r.querySelector(`[data-p=${k}]`).value.trim();
+  return { no: g('no'), bank: g('bank') == 'other' ? g('obank') || 'other' : g('bank'), br: g('br'), acc: g('acc') };
+};
+/* Shows what fits the chosen method */
+const checkMethod = r => {
+  const on = r.querySelector('[data-p=m]').value == 'check',
+    f = r.querySelector('.chq'),
+    other = r.querySelector('[data-p=bank]').value == 'other',
+    o = r.querySelector('[data-p=obank]'),
+    acc = r.querySelector('[data-p=acc]');
+  f.hidden = f.disabled = !on;
+  o.parentElement.hidden = !other;
+  o.required = other;
+  acc.setCustomValidity(acc.value ? CHECK.account(acc.value) : '');
+  r.querySelector('.pd').textContent = on ? txt.checkDue : txt.paymentDate;
+};
 const payRow = p =>
   `<div class="pay"><label>${txt.paymentMethod}<select data-p="m">${opt(
     Object.entries(PM).map(([k, v]) => [k, v[1]]),
     p.m,
-  )}</select></label><label>${txt.paymentDate}<input data-p="date" type="date" required value="${esc(p.date)}"></label>${money('amt', p.amt, txt.amount)}${del}</div>`;
+  )}</select></label><label><span class="pd">${p.m == 'check' ? txt.checkDue : txt.paymentDate}</span><input data-p="date" type="date" required value="${esc(p.date)}"></label>${money('amt', p.amt, txt.amount)}${del}${checkRow(p)}</div>`;
 const itRow = p =>
   `<div class="pay itm"><label class="wd">${txt.details}<input data-p="name" required maxlength="60" value="${esc(p.name)}"></label><label>${txt.quantity}<input data-p="qty" type="number" inputmode="decimal" min="0.01" step="0.01" required value="${esc(p.qty)}"></label>${money('price', p.price, txt.unitPrice)}<div class="sumc">${txt.total}<output>${nis(r2(p.qty * p.price))}</output></div>${del}</div>`;
 const readDraft = () => {
@@ -47,6 +73,7 @@ const readDraft = () => {
       m: r.querySelector('[data-p=m]').value,
       date: r.querySelector('[data-p=date]').value,
       amt: r2(r.querySelector('[data-p=amt]').value),
+      ...(r.querySelector('[data-p=m]').value == 'check' ? readCheck(r) : {}),
     }));
   const items = [...document.querySelectorAll('.itm')].map(r => ({
     name: r.querySelector('[data-p=name]').value,

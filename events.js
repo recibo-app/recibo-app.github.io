@@ -12,6 +12,7 @@ document.addEventListener('input', e => {
   const t = e.target,
     k = t.dataset.k;
   if (/^(me|mf)-num$|^(pf|mp)-branch$/.test(t.id) && /\D/.test(t.value)) t.value = t.value.replace(/\D/g, '');
+  if (/^(no|obank|br|acc)$/.test(t.dataset.p) && /\D/.test(t.value)) t.value = t.value.replace(/\D/g, '');
   if (!k && checkKey(t) && t.getAttribute('aria-invalid') == 'true') check(t);
   if (k) {
     const v = t.type == 'checkbox' ? t.checked : t.value;

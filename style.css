@@ -959,6 +959,25 @@ canvas {
   height: 46px;
   color: var(--mut);
 }
+.chq {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 8px 10px;
+  align-items: end;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+label > .pd {
+  margin: 0;
+  font-size: inherit;
+  color: inherit;
+}
+.chq[hidden] {
+  display: none;
+}
 .mny > span {
   position: relative;
   display: block;
@@ -1009,6 +1028,9 @@ canvas {
   margin-inline-start: 8px;
 }
 @media (max-width: 480px) {
+  .chq {
+    grid-template-columns: 1fr 1fr;
+  }
   .pay:not(.itm) {
     grid-template-columns: 1fr 1fr 30px;
   }

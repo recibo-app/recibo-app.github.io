@@ -68,7 +68,15 @@ const issue = b =>
           source_invoice_id: d.t == 'r' ? d.ref : null,
           discount: d.disc || 0,
           discount_percent: d.pct || null,
-          payments: d.t == 'r' ? d.pays.map(p => ({ method: p.m, paid_on: p.date, amount: p.amt })) : null,
+          payments:
+            d.t == 'r'
+              ? d.pays.map(p => ({
+                  method: p.m,
+                  paid_on: p.date,
+                  amount: p.amt,
+                  ...(p.m == 'check' ? { check_number: p.no, bank: p.bank, branch: p.br, account: p.acc } : {}),
+                }))
+              : null,
           items: d.t == 'd' ? d.items.map(p => ({ name: p.name, quantity: p.qty, unit_price: p.price })) : null,
         },
       });
