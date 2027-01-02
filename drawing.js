@@ -24,7 +24,7 @@ const draw = (cv, d) => {
     logo = d.imp ? null : img(m.logo),
     sign = d.imp ? null : img(m.sign),
     test = m.test,
-    draft = !d.id && !test,
+    draft = !d.id, // not issued yet: the word for draft is required on it (annex E (a)(3))
     r = d.t == 'r',
     col = m.color,
     side = m.tpl == 'side',
@@ -97,11 +97,19 @@ const draw = (cv, d) => {
     x.drawImage(st == 'white' ? whiten(logo) : logo, L + pad, cy - h / 2, w, h);
     return w + 2 * pad;
   };
-  const wm = d.st == 'cancel' ? txt.cancelled : d.imp ? txt.copy : test ? txt.testMark : draft ? txt.previewMark : '';
+  const wm = d.st == 'cancel' ? txt.cancelled : d.imp ? txt.copy : test ? txt.testMark : draft ? txt.draftMark : '';
   x.save();
   x.translate((L + R) / 2, 1180);
   x.rotate(-0.16);
-  T(wm, 0, 0, 140, 700, d.st == 'cancel' ? 'rgba(179,38,30,.14)' : 'rgba(0,0,0,.04)', 'center');
+  T(
+    wm,
+    0,
+    0,
+    140,
+    700,
+    d.st == 'cancel' ? 'rgba(179,38,30,.14)' : draft && !test ? 'rgba(0,0,0,.13)' : 'rgba(0,0,0,.04)',
+    'center',
+  );
   x.restore();
   const name = TN[d.t],
     num = String(d.n || ''),
@@ -193,7 +201,9 @@ const draw = (cv, d) => {
         ? `${txt.cancelled} ${d.cat ? dt(d.cat) : ''}`.trim()
         : d.imp || d.copied
           ? txt.copy
-          : txt.original,
+          : draft
+            ? txt.draftMark
+            : txt.original,
     tc = band ? '#fff' : d.st == 'cancel' ? '#b3261e' : MUT,
     tw = wide(tag, 21, 500),
     tx = R - nw - wide(num, 50, 400) - 24 - tw - 32;
@@ -232,7 +242,7 @@ const draw = (cv, d) => {
     notes = d.notes ? lines(d.notes, 23, R - L - (mine ? 310 : 0)) : [],
     foot = d.foot ? lines(d.foot, 20, R - L) : [],
     low = band && info.length ? 62 : 0,
-    label = d.imp ? txt.importedCopy : test ? txt.testDocument : draft ? txt.preview : '',
+    label = d.imp ? txt.importedCopy : test ? txt.testDocument : draft ? txt.draftNote : '',
     lb = label ? 28 : 0,
     end = H - 84 - low - lb - foot.length * 28 - (foot.length ? 22 : 0),
     cut = d.disc > 0 ? 84 : 0,
@@ -336,7 +346,7 @@ const draw = (cv, d) => {
     );
   }
   T(
-    `${name} ${num}, ${txt.issuedOn}${dt(d.on || today())}${d.imp || !d.at ? '' : ' ' + d.at}, ${txt.pageOneOfOne}`,
+    `${name} ${num}, ${draft ? '' : `${txt.issuedOn}${dt(d.on || today())}${d.imp || !d.at ? '' : ' ' + d.at}, `}${txt.pageOneOfOne}`,
     R,
     H - 36 - low,
     18,
