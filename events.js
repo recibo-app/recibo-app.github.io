@@ -237,7 +237,8 @@ document.addEventListener('submit', e => {
               .single(),
       );
       await load();
-      A.close();
+      if (f.dataset.back) form();
+      else A.close();
       render();
       toast(txt.clientSaved);
     }, b);

@@ -6,7 +6,7 @@ const previewDraft = () => {
   bigDlg(
     `<div class="st"><div class="row sp"><h2>${txt.approveTitle}</h2><button class="ic" data-a="close" aria-label="${txt.close}">${ic('x')}</button></div><p class="mut">${txt.previewHint}</p>${willMail(S.draft) ? `<p class="mut">${txt.mailAfter} <bdi>${esc(cl(S.draft.c).mail)}</bdi>${S.me.test ? `. ${txt.testMail}` : ''}</p>` : ''}<div class="zoom${innerWidth > 600 ? ' in' : ''}" data-a="zoom"><canvas id="prevcv" role="img" aria-label="${txt.documentPreview}"></canvas></div><div class="bar row"><button class="main" data-a="issue">${txt.approve}</button><button data-a="edit">${txt.backToEdit}</button></div></div>`,
   );
-  $('#dlg').classList.add('ask'); // the same frame as the form, so it reads as the next step and not as another window
+  $('#dlg').classList.add('approve'); // the same frame as the form, so it reads as the next step and not as another window
   redraw();
 };
 const keepDraft = b =>

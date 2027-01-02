@@ -15,13 +15,17 @@ const mailFailed = d => !!d.mails.length && mailState(d.mails.at(-1)) == 'failed
 /* In the form: the tick with the address, or a plain note that nothing will be sent */
 /* An official receipt may leave as a file only with an electronic signature. A picture of a signature is not one */
 const unsigned = d => d.t == 'r' && !d.imp && !(d.biz || S.me).test && !RECIBO.signed;
-const willMail = d => RECIBO.sendMail && !unsigned(d) && !!cl(d.c).mail && !!(d.post ?? S.me.auto);
+/* An official document is mailed only to a client who agreed to it */
+const noConsent = d => !(d.biz || S.me).test && !cl(d.c).ok;
+const willMail = d => RECIBO.sendMail && !unsigned(d) && !noConsent(d) && !!cl(d.c).mail && !!(d.post ?? S.me.auto);
 const mailTick = d => {
   if (!RECIBO.sendMail || !d.c) return '';
   if (unsigned(d)) return `<p class="mut">${txt.unsigned}</p>`;
   const to = cl(d.c).mail;
+  if (to && noConsent(d))
+    return `<p class="mut">${txt.noConsent}</p><div><button type="button" class="txt" data-a="agree" data-i="${d.c}">${txt.toClient}</button></div>`;
   return to
-    ? `<label class="chk"><input type="checkbox" id="n-send"${(d.post ?? S.me.auto) ? ' checked' : ''}><span>${txt.emailToClient} <bdi class="mut">${esc(to)}</bdi></span></label>${S.me.test ? `<p class="mut">${txt.testMail}</p>` : ''}`
+    ? `<label class="chk"><input type="checkbox" id="n-send"${(d.post ?? S.me.auto) ? ' checked' : ''}><span>${txt.emailToClient} <bdi class="mut">${esc(to)}</bdi></span></label>${S.me.test ? `<p class="mut">${txt.testMail}${cl(d.c).ok ? '' : `<br>${txt.noConsentTest}`}</p>` : ''}`
     : `<p class="mut">${txt.noEmailNoSend}</p>`;
 };
 
@@ -94,9 +98,10 @@ const mailOut = async d => {
 const mailDlg = d => {
   const to = d.id ? cl(d.c).mail : 'client@example.com',
     on = RECIBO.sendMail && d.id,
-    note = !RECIBO.sendMail ? txt.mailOff : S.me.test ? txt.testMail : '';
+    bar = on && to && noConsent(d),
+    note = !RECIBO.sendMail ? txt.mailOff : bar ? txt.noConsent : S.me.test ? txt.testMail : '';
   dlg(
-    `<div class="st"><div class="row sp"><h2>${on ? txt.sendEmail : txt.emailWillLook}</h2><button class="ic" data-a="close" aria-label="${txt.close}">${ic('x')}</button></div>${note ? `<p class="mut">${note}</p>` : ''}${d.id ? mailLines(d) : ''}<div><b>${txt.emailTo}</b> <bdi>${esc(to || txt.noClientEmail)}</bdi></div><div><b>${txt.emailSubjectLabel}</b> ${esc(fill(S.me.subj || SUBJ, d))}</div><div class="mail">${esc(fill(S.me.body || BODY, d))}</div>${on ? `<p class="mut">${txt.mailAttached} <bdi>${fileName(d, kindOf(d))}</bdi></p><div data-mail="${d.id}" role="status"></div>` : ''}<div class="row">${on && to ? `<button class="main" data-a="mailgo" data-i="${d.id}">${txt.sendNow}</button>` : on && cl(d.c).id ? `<button class="main" data-a="client" data-i="${d.c}">${txt.editDetails}</button>` : ''}<button data-a="close">${txt.close}</button></div></div>`,
+    `<div class="st"><div class="row sp"><h2>${on ? txt.sendEmail : txt.emailWillLook}</h2><button class="ic" data-a="close" aria-label="${txt.close}">${ic('x')}</button></div>${note ? `<p class="mut">${note}</p>` : ''}${d.id ? mailLines(d) : ''}<div><b>${txt.emailTo}</b> <bdi>${esc(to || txt.noClientEmail)}</bdi></div><div><b>${txt.emailSubjectLabel}</b> ${esc(fill(S.me.subj || SUBJ, d))}</div><div class="mail">${esc(fill(S.me.body || BODY, d))}</div>${on ? `<p class="mut">${txt.mailAttached} <bdi>${fileName(d, kindOf(d))}</bdi></p><div data-mail="${d.id}" role="status"></div>` : ''}<div class="row">${bar ? `<button class="main" data-a="client" data-i="${d.c}">${txt.toClient}</button>` : on && to ? `<button class="main" data-a="mailgo" data-i="${d.id}">${txt.sendNow}</button>` : on && cl(d.c).id ? `<button class="main" data-a="client" data-i="${d.c}">${txt.editDetails}</button>` : ''}<button data-a="close">${txt.close}</button></div></div>`,
     1,
   );
 };

@@ -81,7 +81,14 @@ const toDoc = d => ({
   })),
   items: d.document_items.sort(byLine).map(p => ({ name: p.name, qty: +p.quantity, price: +p.unit_price })),
 });
-const toClient = c => ({ id: c.id, name: c.name, mail: c.email, phone: c.phone, ok: !!c.consent_at });
+const toClient = c => ({
+  id: c.id,
+  name: c.name,
+  mail: c.email,
+  phone: c.phone,
+  ok: !!c.consent_at,
+  said: (c.client_consents || []).sort((a, b) => b.at.localeCompare(a.at)),
+});
 const ok = ({ data, error }) => {
   if (error) throw error;
   return data;
@@ -97,7 +104,7 @@ const all = async q => {
 };
 const load = async () => {
   const [c, d, n, w] = await Promise.all([
-    all(() => sb.from('clients').select('*').eq('archived', false).order('id')),
+    all(() => sb.from('clients').select('*,client_consents(agreed,at)').eq('archived', false).order('id')),
     all(() =>
       sb
         .from('documents')
@@ -122,6 +129,7 @@ const say = e => {
     ['mail in progress', txt.mailInProgress],
     ['too many mails', txt.mailTooMany],
     ['receipt is not signed', txt.unsigned],
+    ['client did not agree', txt.noConsent],
     ['client has no email', txt.noEmailNoSend],
     ['client email is not valid', txt.mailBadAddress],
     ['document is cancelled', txt.cancelledElsewhere],

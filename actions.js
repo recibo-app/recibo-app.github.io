@@ -355,10 +355,15 @@ const A = {
         toast(`${txt.clientsAdded}: ${r.added}. ${txt.clientsUpdated}: ${r.updated}.`);
       }, b);
   },
-  client(i) {
-    const c = i ? cl(i) : { name: '', mail: '', phone: '' };
+  /* From the document form to the client and back to it */
+  agree(i) {
+    sync();
+    A.client(i, null, 1);
+  },
+  client(i, _, back) {
+    const c = i ? cl(i) : { name: '', mail: '', phone: '', said: [] };
     dlg(
-      `<form id="cf" data-i="${i || ''}" class="st"><h2>${i ? txt.editClient : txt.newClient}</h2><label>${txt.name}<input id="c-name" required value="${esc(c.name)}"></label><label>${txt.email}<input id="c-mail" type="email" multiple value="${esc(c.mail)}"></label><label>${txt.phone}<input id="c-phone" type="tel" value="${esc(c.phone)}"></label><label class="chk"><input type="checkbox" id="c-ok"${c.ok ? ' checked' : ''}>${txt.clientConsent}</label><div class="row"><button class="main">${txt.save}</button><button type="button" data-a="close">${txt.close}</button></div></form>`,
+      `<form id="cf" data-i="${i || ''}"${back ? ' data-back="1"' : ''} class="st"><h2>${i ? txt.editClient : txt.newClient}</h2><label>${txt.name}<input id="c-name" required value="${esc(c.name)}"></label><label>${txt.email}<input id="c-mail" type="email" multiple value="${esc(c.mail)}"></label><label>${txt.phone}<input id="c-phone" type="tel" value="${esc(c.phone)}"></label><label class="chk"><input type="checkbox" id="c-ok"${c.ok ? ' checked' : ''}>${txt.clientConsent}</label><p class="mut">${txt.consentHint}</p>${c.said.length ? `<ul class="said mut">${c.said.map(x => `<li>${x.agreed ? txt.consentGiven : txt.consentTaken}, <bdi>${mailWhen(x)}</bdi></li>`).join('')}</ul>` : ''}<div class="row"><button class="main">${txt.save}</button><button type="button" data-a="${back ? 'edit' : 'close'}">${back ? txt.backToEdit : txt.close}</button></div></form>`,
       1,
     );
   },

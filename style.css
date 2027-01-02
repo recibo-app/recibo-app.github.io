@@ -1350,11 +1350,11 @@ dialog.big-doc {
 dialog.big-doc:has(.zoom.in) {
   width: min(1000px, calc(100vw - 32px));
 }
-dialog.big-doc.ask,
-dialog.big-doc.ask:has(.zoom.in) {
+dialog.big-doc.approve,
+dialog.big-doc.approve:has(.zoom.in) {
   width: min(1280px, calc(100vw - 32px));
 }
-.ask .zoom.in canvas {
+.approve .zoom.in canvas {
   max-width: 960px;
   margin-inline: auto;
 }
@@ -1366,9 +1366,9 @@ dialog.big-doc.ask:has(.zoom.in) {
 }
 @media (max-width: 600px) {
   dialog.big-doc,
-  dialog.big-doc.ask,
+  dialog.big-doc.approve,
   dialog.big-doc:has(.zoom.in),
-  dialog.big-doc.ask:has(.zoom.in) {
+  dialog.big-doc.approve:has(.zoom.in) {
     width: 100vw;
     max-height: none;
   }
@@ -1883,4 +1883,11 @@ dialog.form-doc {
 .btn.main {
   background: var(--pri);
   color: var(--on);
+}
+.said {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 120px;
+  overflow: auto;
 }
