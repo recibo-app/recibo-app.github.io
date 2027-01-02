@@ -13,9 +13,12 @@ const mailLines = d => d.mails.map(mailLine).join('');
 const mailFailed = d => !!d.mails.length && mailState(d.mails.at(-1)) == 'failed';
 
 /* In the form: the tick with the address, or a plain note that nothing will be sent */
-const willMail = d => RECIBO.sendMail && !!cl(d.c).mail && !!(d.post ?? S.me.auto);
+/* An official receipt may leave as a file only with an electronic signature. A picture of a signature is not one */
+const unsigned = d => d.t == 'r' && !d.imp && !(d.biz || S.me).test && !RECIBO.signed;
+const willMail = d => RECIBO.sendMail && !unsigned(d) && !!cl(d.c).mail && !!(d.post ?? S.me.auto);
 const mailTick = d => {
   if (!RECIBO.sendMail || !d.c) return '';
+  if (unsigned(d)) return `<p class="mut">${txt.unsigned}</p>`;
   const to = cl(d.c).mail;
   return to
     ? `<label class="chk"><input type="checkbox" id="n-send"${(d.post ?? S.me.auto) ? ' checked' : ''}><span>${txt.emailToClient} <bdi class="mut">${esc(to)}</bdi></span></label>${S.me.test ? `<p class="mut">${txt.testMail}</p>` : ''}`

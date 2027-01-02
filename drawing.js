@@ -228,7 +228,7 @@ const draw = (cv, d) => {
   y += 74;
   /* the parts below the rows are measured first, so the rows get what is left */
   const list = r ? d.pays || [] : d.items || [],
-    mine = sign || (test && !d.imp),
+    mine = !d.imp && (sign || test || r), // without a picture, a receipt gets an empty line to sign by hand
     notes = d.notes ? lines(d.notes, 23, R - L - (mine ? 310 : 0)) : [],
     foot = d.foot ? lines(d.foot, 20, R - L) : [],
     low = band && info.length ? 62 : 0,
@@ -310,7 +310,7 @@ const draw = (cv, d) => {
     if (sign) {
       const k = Math.min(230 / sign.width, 92 / sign.height);
       x.drawImage(sign, L + 130 - (sign.width * k) / 2, sy - 8 - sign.height * k, sign.width * k, sign.height * k);
-    } else scribble(x, L + 28, sy - 84);
+    } else if (test) scribble(x, L + 28, sy - 84);
     x.fillStyle = '#b9bec3';
     x.fillRect(L, sy, 260, 1.5);
     T(txt.signature, L + 130, sy + 28, 19, 400, MUT, 'center');

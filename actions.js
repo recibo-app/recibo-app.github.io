@@ -219,7 +219,7 @@ const A = {
     const d = S.docs.find(d => d.id == i),
       b = (a, l) => `<button data-a="${a}" data-i="${i}">${l}</button>`;
     dlg(
-      `<div class="row sp"><h2>${TN[d.t]} ${d.n}</h2><button class="ic" data-a="close" aria-label="${txt.close}">${ic('x')}</button></div><div class="menu">${b('view', txt.view)}${b('pdf', txt.download + ' PDF')}${d.imp ? (d.url ? `<a href="${esc(d.url)}" target="_blank" rel="noopener">${txt.originalDoc}</a>` : '') : d.st == 'cancel' ? '' : b('mail', txt.sendEmail)}${d.st == 'open' ? b('rcpt', txt.issueReceipt) : ''}${b('wa', txt.whatsapp)}${d.amt < 0 ? '' : b('dup', txt.duplicate)}${d.st == 'cancel' || d.imp ? '' : b('cancel', txt.cancelDocument)}</div>`,
+      `<div class="row sp"><h2>${TN[d.t]} ${d.n}</h2><button class="ic" data-a="close" aria-label="${txt.close}">${ic('x')}</button></div><div class="menu">${b('view', txt.view)}${b('pdf', txt.download + ' PDF')}${d.imp ? (d.url ? `<a href="${esc(d.url)}" target="_blank" rel="noopener">${txt.originalDoc}</a>` : '') : d.st == 'cancel' || unsigned(d) ? '' : b('mail', txt.sendEmail)}${d.st == 'open' ? b('rcpt', txt.issueReceipt) : ''}${unsigned(d) ? '' : b('wa', txt.whatsapp)}${d.amt < 0 ? '' : b('dup', txt.duplicate)}${d.st == 'cancel' || d.imp ? '' : b('cancel', txt.cancelDocument)}</div>${unsigned(d) ? `<p class="mut">${txt.unsigned}</p>` : ''}`,
       1,
     );
   },
@@ -263,7 +263,7 @@ const A = {
               .map(x => `<span class="go" data-a="view" data-i="${x.id}">${x.n} (${nis(x.amt)})</span>`)
               .join(', ')}${d.st == 'open' ? `. ${txt.balance} ${nis(bal(d))}` : ''}</p>`
           : ''
-      }${mailLines(d)}<div class="bar row"><button class="main" data-a="pdf" data-i="${d.id}">${txt.download} PDF</button>${d.imp || d.st == 'cancel' ? '' : `<button data-a="mail" data-i="${d.id}">${txt.sendEmail}</button>`}<button data-a="wa" data-i="${d.id}">${txt.whatsapp}</button>${d.amt < 0 ? '' : `<button data-a="dup" data-i="${d.id}">${txt.duplicate}</button>`}</div></div>`,
+      }${mailLines(d)}${unsigned(d) ? `<p class="mut">${txt.unsigned}</p>` : ''}<div class="bar row"><button class="main" data-a="pdf" data-i="${d.id}">${txt.download} PDF</button>${d.imp || d.st == 'cancel' || unsigned(d) ? '' : `<button data-a="mail" data-i="${d.id}">${txt.sendEmail}</button>`}${unsigned(d) ? '' : `<button data-a="wa" data-i="${d.id}">${txt.whatsapp}</button>`}${d.amt < 0 ? '' : `<button data-a="dup" data-i="${d.id}">${txt.duplicate}</button>`}</div></div>`,
     );
   },
   pdf(i, b) {
@@ -281,6 +281,7 @@ const A = {
   wa(i, b) {
     run(async () => {
       const d = S.docs.find(d => d.id == i);
+      if (unsigned(d)) return toast(txt.unsigned);
       if (!(await stillValid(d))) return;
       const kind = kindOf(d),
         f = await pdfOf(d, kind),

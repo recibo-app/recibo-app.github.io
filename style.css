@@ -1350,6 +1350,14 @@ dialog.big-doc {
 dialog.big-doc:has(.zoom.in) {
   width: min(1000px, calc(100vw - 32px));
 }
+dialog.big-doc.ask,
+dialog.big-doc.ask:has(.zoom.in) {
+  width: min(1280px, calc(100vw - 32px));
+}
+.ask .zoom.in canvas {
+  max-width: 960px;
+  margin-inline: auto;
+}
 @media (min-width: 601px) {
   .big-doc .zoom:not(.in) canvas {
     width: min(100%, calc((97dvh - 180px) * 0.707));
@@ -1358,7 +1366,9 @@ dialog.big-doc:has(.zoom.in) {
 }
 @media (max-width: 600px) {
   dialog.big-doc,
-  dialog.big-doc:has(.zoom.in) {
+  dialog.big-doc.ask,
+  dialog.big-doc:has(.zoom.in),
+  dialog.big-doc.ask:has(.zoom.in) {
     width: 100vw;
     max-height: none;
   }

@@ -4,8 +4,10 @@
 /* A document is issued only from the full preview */
 const previewDraft = () => {
   bigDlg(
-    `<div class="st"><div class="row sp"><h2>${txt.approveTitle}</h2><button class="ic" data-a="close" aria-label="${txt.close}">${ic('x')}</button></div><p class="mut">${txt.previewHint}</p>${willMail(S.draft) ? `<p class="mut">${txt.mailAfter} <bdi>${esc(cl(S.draft.c).mail)}</bdi>${S.me.test ? `. ${txt.testMail}` : ''}</p>` : ''}<div class="zoom" data-a="zoom"><canvas id="prevcv" role="img" aria-label="${txt.documentPreview}"></canvas></div><div class="bar row"><button class="main" data-a="issue">${txt.approve}</button><button data-a="edit">${txt.backToEdit}</button><button data-a="keep">${txt.saveDraft}</button></div></div>`,
+    `<div class="st"><div class="row sp"><h2>${txt.approveTitle}</h2><button class="ic" data-a="close" aria-label="${txt.close}">${ic('x')}</button></div><p class="mut">${txt.previewHint}</p>${willMail(S.draft) ? `<p class="mut">${txt.mailAfter} <bdi>${esc(cl(S.draft.c).mail)}</bdi>${S.me.test ? `. ${txt.testMail}` : ''}</p>` : ''}<div class="zoom${innerWidth > 600 ? ' in' : ''}" data-a="zoom"><canvas id="prevcv" role="img" aria-label="${txt.documentPreview}"></canvas></div><div class="bar row"><button class="main" data-a="issue">${txt.approve}</button><button data-a="edit">${txt.backToEdit}</button></div></div>`,
   );
+  $('#dlg').classList.add('ask'); // the same frame as the form, so it reads as the next step and not as another window
+  redraw();
 };
 const keepDraft = b =>
   run(async () => {
@@ -36,7 +38,7 @@ const TICK =
 /* After issuing: a short confirmation and what to do next, without showing the document again */
 const issued = (d, m, mails) => {
   dlg(
-    `<div class="st done" data-i="${d.id}"><div class="row sp"><span></span><button class="ic" data-a="close" aria-label="${txt.close}">${ic('x')}</button></div>${TICK}<h2>${m}</h2><p class="mut">${esc(who(d).name)}, ${nis(d.amt)}</p><div data-mail="${d.id}" role="status"></div>${mails ? `<button data-a="mailgo" data-i="${d.id}" hidden>${txt.tryAgain}</button>` : ''}<p class="whatnext">${txt.whatNext}</p><button class="main" data-a="pdf" data-i="${d.id}" autofocus>${txt.download} PDF</button><button data-a="wa" data-i="${d.id}">${txt.whatsapp}</button>${mails ? '' : `<button data-a="mail" data-i="${d.id}">${txt.sendEmail}</button>`}</div>`,
+    `<div class="st done" data-i="${d.id}"><div class="row sp"><span></span><button class="ic" data-a="close" aria-label="${txt.close}">${ic('x')}</button></div>${TICK}<h2>${m}</h2><p class="mut">${esc(who(d).name)}, ${nis(d.amt)}</p><div data-mail="${d.id}" role="status"></div>${mails ? `<button data-a="mailgo" data-i="${d.id}" hidden>${txt.tryAgain}</button>` : ''}<p class="whatnext">${txt.whatNext}</p><button class="main" data-a="pdf" data-i="${d.id}" autofocus>${txt.download} PDF</button>${unsigned(d) ? `<p class="mut">${txt.unsigned}</p>` : `<button data-a="wa" data-i="${d.id}">${txt.whatsapp}</button>`}${mails || unsigned(d) ? '' : `<button data-a="mail" data-i="${d.id}">${txt.sendEmail}</button>`}</div>`,
     1,
   );
   TOAST.textContent = '';

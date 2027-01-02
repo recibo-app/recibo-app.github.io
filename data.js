@@ -121,6 +121,7 @@ const say = e => {
     ['file missing', txt.mailNoFile],
     ['mail in progress', txt.mailInProgress],
     ['too many mails', txt.mailTooMany],
+    ['receipt is not signed', txt.unsigned],
     ['client has no email', txt.noEmailNoSend],
     ['client email is not valid', txt.mailBadAddress],
     ['document is cancelled', txt.cancelledElsewhere],
